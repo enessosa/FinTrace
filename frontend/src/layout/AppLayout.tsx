@@ -21,7 +21,7 @@ function AppLayout() {
             <PulseIcon size={24} />
           </Link>
           <nav className="app-header__crumbs" aria-label="Pfad">
-            <Link to="/">enes</Link> / <Link to="/"><strong>FinTrace</strong></Link>
+            <Link to="/"><strong>FinTrace</strong></Link>
             {current && current.to !== '/' && <span className="muted"> / {current.label}</span>}
           </nav>
         </div>
