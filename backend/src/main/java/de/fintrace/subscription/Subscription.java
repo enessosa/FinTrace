@@ -1,0 +1,57 @@
+package de.fintrace.subscription;
+
+import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+@Entity
+@Table(name = "subscription")
+public class Subscription extends PanacheEntityBase {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    public Long id;
+
+    @Column(nullable = false, length = 120)
+    public String name;
+
+    @Column(nullable = false, precision = 12, scale = 2)
+    public BigDecimal amount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "billing_cycle", nullable = false, length = 16)
+    public BillingCycle billingCycle;
+
+    @Column(length = 80)
+    public String category;
+
+    @Column(name = "start_date")
+    public LocalDate startDate;
+
+    @Column(nullable = false)
+    public boolean active = true;
+
+    @Column(length = 500)
+    public String note;
+
+    public BigDecimal monthlyCost() {
+        return billingCycle.monthly(amount);
+    }
+
+    public BigDecimal yearlyCost() {
+        return billingCycle.yearly(amount);
+    }
+
+    public static List<Subscription> listActive() {
+        return list("active", true);
+    }
+}

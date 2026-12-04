@@ -1,0 +1,146 @@
+# Bei jedem Tag v* (z. B. v0.1.0): CI → Images nach ghcr.io → Deploy auf dem Heimserver.
+#   git tag v0.1.0 && git push origin v0.1.0
+# Läuft nie für Pull Requests: der Self-hosted Runner führt keinen fremden Code aus.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Image-Tag, z. B. 0.2.0 (leer: sha-<commit>)"
+        required: false
+        type: string
+
+permissions: {}
+
+# nie zwei Deployments gleichzeitig
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  version:
+    name: Version bestimmen
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        env:
+          REF_NAME: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          v="${REF_NAME:-$INPUT_VERSION}"
+          v="${v#v}"
+          [ -n "$v" ] || v="sha-${GITHUB_SHA::7}"
+          [[ "$v" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$ ]] || { echo "::error::ungültige Version '$v'"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Version: $v"
+
+  publish:
+    name: Image ${{ matrix.service }}
+    needs: [ci, version]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Login ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags & Labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/enessosa/fintrace-${{ matrix.service }}
+          tags: |
+            type=raw,value=${{ needs.version.outputs.version }}
+            type=raw,value=latest
+
+      - name: Build & push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.service }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  deploy:
+    name: Deploy auf optiplex
+    needs: [version, publish]
+    if: github.repository == 'enessosa/FinTrace'
+    runs-on: [self-hosted, optiplex, fintrace]
+    permissions: {}
+    env:
+      FINTRACE_VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        working-directory: /srv/fintrace
+    steps:
+      - name: Datenbank sichern
+        run: |
+          set -euo pipefail
+          umask 027
+          mkdir -p backups
+          if docker compose ps --status running --services | grep -qx postgres; then
+            file="backups/fintrace-$(date +%Y-%m-%d_%H%M%S).sql.gz"
+            docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' \
+              | gzip > "$file.part"
+            mv "$file.part" "$file"
+            echo "Backup: /srv/fintrace/$file"
+          else
+            echo "::notice::Postgres läuft noch nicht (erstes Deployment?), kein Backup"
+          fi
+          find backups -name 'fintrace-*.sql.gz' -mmin +$((14 * 24 * 60)) -print -delete
+
+      - name: Pull & Start
+        run: |
+          docker compose pull
+          docker compose up -d --remove-orphans
+
+      - name: Alte Images entfernen
+        run: docker image prune -f
+
+      - name: Health-Check
+        run: |
+          set -uo pipefail
+          port="$(grep -E '^APP_PORT=' .env 2>/dev/null | cut -d= -f2)"
+          url="http://127.0.0.1:${port:-8590}"
+          for i in $(seq 1 36); do
+            web="$(curl -s -o /dev/null -w '%{http_code}' -m 5 "$url/health" || true)"
+            api="$(curl -s -o /dev/null -w '%{http_code}' -m 5 "$url/api/etfs" || true)"
+            if [ "$web" = 200 ] && [ "$api" = 200 ]; then
+              echo "Gesund: Frontend $web, API $api, Version $FINTRACE_VERSION"
+              docker compose ps
+              exit 0
+            fi
+            echo "Warte ($i): frontend=$web api=$api"
+            sleep 5
+          done
+          echo "::error::FinTrace ist nach 3 Minuten nicht gesund"
+          docker compose ps -a
+          docker compose logs --tail 100
+          exit 1

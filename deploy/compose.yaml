@@ -1,0 +1,41 @@
+# Produktivbetrieb auf dem Heimserver (/srv/fintrace). Images kommen fertig von ghcr.io.
+# Der Release-Workflow setzt FINTRACE_VERSION; manuell: FINTRACE_VERSION=0.1.0 docker compose up -d
+name: fintrace
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: fintrace-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fintrace}
+      POSTGRES_USER: ${POSTGRES_USER:-fintrace}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}
+    volumes:
+      - ./postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fintrace} -d ${POSTGRES_DB:-fintrace}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: ghcr.io/enessosa/fintrace-backend:${FINTRACE_VERSION:-latest}
+    container_name: fintrace-backend
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-fintrace}
+      DB_USERNAME: ${POSTGRES_USER:-fintrace}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    image: ghcr.io/enessosa/fintrace-frontend:${FINTRACE_VERSION:-latest}
+    container_name: fintrace-frontend
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8590}:80"
+    depends_on:
+      - backend

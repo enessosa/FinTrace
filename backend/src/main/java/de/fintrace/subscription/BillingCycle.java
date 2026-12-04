@@ -1,0 +1,32 @@
+package de.fintrace.subscription;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+/** Abrechnungszyklus eines Abos und wie oft pro Jahr gezahlt wird. */
+public enum BillingCycle {
+    WEEKLY(52),
+    MONTHLY(12),
+    QUARTERLY(4),
+    SEMI_ANNUAL(2),
+    YEARLY(1);
+
+    private final int paymentsPerYear;
+
+    BillingCycle(int paymentsPerYear) {
+        this.paymentsPerYear = paymentsPerYear;
+    }
+
+    public int paymentsPerYear() {
+        return paymentsPerYear;
+    }
+
+    public BigDecimal yearly(BigDecimal amount) {
+        return amount.multiply(BigDecimal.valueOf(paymentsPerYear)).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    public BigDecimal monthly(BigDecimal amount) {
+        return amount.multiply(BigDecimal.valueOf(paymentsPerYear))
+                .divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
+    }
+}
