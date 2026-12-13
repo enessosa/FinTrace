@@ -96,7 +96,7 @@ function SubscriptionsPage() {
         <Box
           title="Alle Abos"
           actions={
-            <Stack direction="horizontal" gap="condensed" align="center">
+            <Stack direction="horizontal" gap="condensed" align="center" wrap="wrap">
               <SegmentedControl aria-label="Filter" size="small" onChange={(i) => setFilter(i === 0 ? 'active' : 'all')}>
                 <SegmentedControl.Button selected={filter === 'active'}>Aktiv</SegmentedControl.Button>
                 <SegmentedControl.Button selected={filter === 'all'}>Alle</SegmentedControl.Button>

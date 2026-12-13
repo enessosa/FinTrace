@@ -214,7 +214,7 @@ function InvestmentPage() {
                 <FormControl.Label>Name</FormControl.Label>
                 <TextInput block value={draft.name} onChange={(e) => change({ name: e.target.value })} />
               </FormControl>
-              <Stack direction="horizontal" gap="normal">
+              <Stack direction="horizontal" gap="normal" wrap="wrap">
                 <FormControl>
                   <FormControl.Label>Startkapital</FormControl.Label>
                   <MoneyInput value={draft.initialCapital} onChange={(initialCapital) => change({ initialCapital })} step={100} />

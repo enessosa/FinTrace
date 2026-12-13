@@ -1,7 +1,17 @@
 /* Globale Styles im GitHub-Look, basierend auf den Primer-Design-Tokens. */
+/* Theme-Attribute stehen auf <html> (index.html), damit html/body dieselbe Hintergrundfarbe haben –
+   sonst zeigen mobile Browser oben (Statusleiste, Overscroll) einen weißen Balken. */
+html {
+  color-scheme: light dark;
+  background: var(--bgColor-inset);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 body {
   margin: 0;
   font-family: var(--fontStack-system);
+  background: var(--bgColor-default);
+  overflow-x: hidden;
 }
 
 /* Farben hier statt auf body: Primer setzt die Theme-Variablen erst im ThemeProvider-Container. */
@@ -23,6 +33,7 @@ body {
   align-items: center;
   gap: var(--base-size-12);
   padding: var(--base-size-16) var(--base-size-32) var(--base-size-8);
+  padding-top: max(var(--base-size-16), env(safe-area-inset-top));
 }
 .app-header__logo {
   display: flex;
@@ -65,8 +76,36 @@ body {
 @media (max-width: 768px) {
   .app-header__bar,
   .app-main {
-    padding-left: var(--base-size-16);
-    padding-right: var(--base-size-16);
+    padding-left: max(var(--base-size-16), env(safe-area-inset-left));
+    padding-right: max(var(--base-size-16), env(safe-area-inset-right));
+  }
+  .app-header__nav {
+    padding: 0 var(--base-size-8);
+  }
+  .app-main {
+    padding-top: var(--base-size-16);
+  }
+  .app-footer {
+    padding: var(--base-size-16);
+    padding-bottom: max(var(--base-size-16), env(safe-area-inset-bottom));
+  }
+  .page-head {
+    margin-bottom: var(--base-size-16);
+  }
+  .page-head > div {
+    min-width: 0;
+  }
+  .box__header {
+    flex-wrap: wrap;
+  }
+  .box__row {
+    flex-wrap: wrap;
+  }
+  .chart {
+    height: 260px;
+  }
+  .chart--small {
+    height: 220px;
   }
 }
 
@@ -154,12 +193,16 @@ body {
   display: grid;
   gap: var(--base-size-16);
 }
+/* Grid-Kinder dürfen schmaler als ihr Inhalt werden – sonst drücken Tabellen und Diagramme die Seite breit. */
+.grid > * {
+  min-width: 0;
+}
 .grid--stats {
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
   margin-bottom: var(--base-size-24);
 }
 .grid--two {
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
   align-items: start;
 }
 .grid--sidebar {
@@ -168,12 +211,26 @@ body {
 }
 @media (max-width: 1012px) {
   .grid--sidebar {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 480px) {
   .grid--two {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grid--stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--base-size-8);
+  }
+  .stat {
+    padding: var(--base-size-12);
+  }
+  .stat__value {
+    font-size: var(--text-title-size-small);
+  }
+  .table th,
+  .table td {
+    padding: var(--base-size-8) var(--base-size-12);
   }
 }
 
@@ -195,6 +252,7 @@ body {
   font-weight: var(--base-text-weight-semibold);
   margin-top: var(--base-size-4);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .stat__hint {
   color: var(--fgColor-muted);
@@ -247,7 +305,9 @@ body {
   text-align: right;
 }
 .table-scroll {
+  position: relative; /* hält absolut positionierte Kinder (.sr-only) im Scroll-Bereich */
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .row-muted {
   color: var(--fgColor-muted);
@@ -293,6 +353,20 @@ body {
   align-items: center;
   gap: var(--base-size-12);
   padding: var(--base-size-4) 0;
+}
+/* feste Breite für die Wertspalte, damit alle Balken gleich lang beginnen und enden */
+.hbar > :last-child {
+  min-width: 9em;
+  text-align: right;
+}
+@media (max-width: 480px) {
+  .hbar {
+    grid-template-columns: minmax(0, 110px) minmax(40px, 1fr) auto;
+    gap: var(--base-size-8);
+  }
+  .hbar > :last-child {
+    min-width: 7.5em;
+  }
 }
 .hbar__track {
   height: 8px;
@@ -445,10 +519,14 @@ body {
   background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px) !important;
 }
 
-.link-card {
+a.link-card,
+a.link-card:hover {
   color: inherit;
   text-decoration: none;
   display: block;
+}
+.link-card + .link-card {
+  margin-top: var(--base-size-16);
 }
 .link-card:hover .box {
   border-color: var(--borderColor-accent-emphasis);
@@ -482,5 +560,6 @@ body {
   margin: -1px;
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
   border: 0;
 }
