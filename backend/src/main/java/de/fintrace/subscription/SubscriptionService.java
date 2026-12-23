@@ -45,28 +45,31 @@ public class SubscriptionService {
 
     /** Summe aller aktiven Abos pro Monat. */
     public BigDecimal monthlyTotal() {
-        return Subscription.listActive().stream()
-                .map(Subscription::monthlyCost)
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(2);
+        return monthlyTotal(Subscription.listActive());
+    }
+
+    static BigDecimal monthlyTotal(List<Subscription> active) {
+        return BillingCycle.perMonth(active.stream()
+                .map(Subscription::yearlyCost)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
     }
 
     public Summary summary() {
-        List<Subscription> all = Subscription.listAll();
+        return summarize(Subscription.listAll());
+    }
+
+    static Summary summarize(List<Subscription> all) {
         List<Subscription> active = all.stream().filter(s -> s.active).toList();
 
-        BigDecimal monthly = BigDecimal.ZERO.setScale(2);
         BigDecimal yearly = BigDecimal.ZERO.setScale(2);
         Map<String, CategoryCost> byCategory = new TreeMap<>();
         for (Subscription s : active) {
-            monthly = monthly.add(s.monthlyCost());
             yearly = yearly.add(s.yearlyCost());
             String key = s.category == null || s.category.isBlank() ? NO_CATEGORY : s.category.trim();
             CategoryCost old = byCategory.get(key);
             byCategory.put(key, old == null
-                    ? new CategoryCost(key, s.monthlyCost(), s.yearlyCost(), 1)
-                    : new CategoryCost(key, old.monthly().add(s.monthlyCost()),
-                            old.yearly().add(s.yearlyCost()), old.count() + 1));
+                    ? categoryCost(key, s.yearlyCost(), 1)
+                    : categoryCost(key, old.yearly().add(s.yearlyCost()), old.count() + 1));
         }
 
         SubscriptionResponse mostExpensive = active.stream()
@@ -76,7 +79,11 @@ public class SubscriptionService {
         List<CategoryCost> categories = byCategory.values().stream()
                 .sorted(Comparator.comparing(CategoryCost::monthly).reversed())
                 .toList();
-        return new Summary(active.size(), all.size(), monthly, yearly, mostExpensive, categories);
+        return new Summary(active.size(), all.size(), monthlyTotal(active), yearly, mostExpensive, categories);
+    }
+
+    private static CategoryCost categoryCost(String category, BigDecimal yearly, int count) {
+        return new CategoryCost(category, BillingCycle.perMonth(yearly), yearly, count);
     }
 
     private static Subscription find(long id) {

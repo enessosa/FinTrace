@@ -8,7 +8,7 @@ import {
   type BudgetItemType,
 } from '../api/budget'
 import { describeError } from '../api/client'
-import MoneyInput from './MoneyInput'
+import MoneyInput, { INVALID_AMOUNT } from './MoneyInput'
 
 interface BudgetItemDialogProps {
   item?: BudgetItem
@@ -30,7 +30,7 @@ function BudgetItemDialog({ item, defaultType, categories, onClose, onSaved }: B
   const nameMissing = name.trim() === ''
 
   async function save() {
-    if (nameMissing) return
+    if (nameMissing || Number.isNaN(amount)) return
     setSaving(true)
     setError(null)
     const input = {
@@ -56,7 +56,7 @@ function BudgetItemDialog({ item, defaultType, categories, onClose, onSaved }: B
       onClose={onClose}
       footerButtons={[
         { content: 'Abbrechen', onClick: onClose },
-        { content: 'Speichern', buttonType: 'primary', onClick: save, loading: saving, disabled: nameMissing },
+        { content: 'Speichern', buttonType: 'primary', onClick: save, loading: saving, disabled: nameMissing || Number.isNaN(amount) },
       ]}
     >
       <Stack gap="normal">
@@ -82,6 +82,7 @@ function BudgetItemDialog({ item, defaultType, categories, onClose, onSaved }: B
         <FormControl>
           <FormControl.Label>Betrag pro Monat</FormControl.Label>
           <MoneyInput value={amount} onChange={setAmount} step={0.01} />
+          {Number.isNaN(amount) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
         </FormControl>
         {type === 'EXPENSE' && (
           <FormControl>

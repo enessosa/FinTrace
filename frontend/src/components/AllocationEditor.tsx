@@ -70,7 +70,7 @@ function AllocationEditor({ etfs, allocations, onChange }: AllocationEditorProps
             Gleich verteilen
           </Button>
         </Stack>
-        <Label variant={Math.abs(sum - 100) < 0.01 ? 'success' : 'danger'}>Summe {sum} %</Label>
+        <Label variant={Math.abs(sum - 100) < 0.01 ? 'success' : 'danger'}>Summe {Number.isNaN(sum) ? '–' : sum} %</Label>
       </div>
     </div>
   )

@@ -8,10 +8,10 @@ const phases = [
   { monthlyAmount: 1000, years: 10 },
 ]
 
-function renderEditor(onChange = vi.fn()) {
+function renderEditor(onChange = vi.fn(), value = phases) {
   render(
     <ThemeProvider>
-      <PhaseEditor phases={phases} onChange={onChange} />
+      <PhaseEditor phases={value} onChange={onChange} />
     </ThemeProvider>,
   )
   return onChange
@@ -41,5 +41,11 @@ describe('PhaseEditor', () => {
     const onChange = renderEditor()
     fireEvent.click(screen.getByRole('button', { name: 'Phase 1 entfernen' }))
     expect(onChange).toHaveBeenCalledWith([phases[1]])
+  })
+
+  it('shows placeholders instead of NaN while a value is invalid', () => {
+    renderEditor(vi.fn(), [{ monthlyAmount: NaN, years: NaN }, phases[1]])
+    expect(document.body).not.toHaveTextContent('NaN')
+    expect(screen.getByRole('button', { name: 'Phase hinzufügen' })).toBeDisabled()
   })
 })
