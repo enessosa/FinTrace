@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Subscription } from '../api/subscriptions'
 import { visibleSubscriptions } from './sortSubscriptions'
-import { monthlyCost, yearlyCost } from './subscriptions'
+import { activeTotals, monthlyCost, yearlyCost } from './subscriptions'
 
 describe('subscription costs', () => {
   it('normalises every cycle like the backend', () => {
@@ -37,5 +37,16 @@ describe('visibleSubscriptions', () => {
 
   it('sorts by yearly cost descending', () => {
     expect(visibleSubscriptions(list, 'all', 'cost').map((s) => s.id)).toEqual([3, 2, 1])
+  })
+})
+
+describe('activeTotals', () => {
+  it('sums first and rounds afterwards', () => {
+    const list = Array.from({ length: 12 }, (_, i) => sub(i, `Abo ${i}`, 10))
+    expect(activeTotals(list)).toEqual({ monthly: 10, yearly: 120 })
+  })
+
+  it('ignores paused subscriptions', () => {
+    expect(activeTotals([sub(1, 'A', 24), sub(2, 'B', 360, false)])).toEqual({ monthly: 2, yearly: 24 })
   })
 })

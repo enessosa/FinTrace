@@ -4,6 +4,7 @@ const compact = new Intl.NumberFormat('de-DE', { notation: 'compact', maximumFra
 const percent = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 0 })
 
 export function formatEuro(value: number, options: { cents?: boolean } = {}): string {
+  if (Number.isNaN(value)) return '–'
   return (options.cents === false ? euroShort : euro).format(value)
 }
 
@@ -17,5 +18,6 @@ export function formatPercent(value: number): string {
 }
 
 export function formatYears(years: number): string {
+  if (Number.isNaN(years)) return '–'
   return years === 1 ? '1 Jahr' : `${years} Jahre`
 }

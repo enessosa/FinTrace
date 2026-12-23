@@ -30,6 +30,22 @@ describe('plan helpers', () => {
     expect(validateDraft({ ...DEFAULT_DRAFT, phases: [{ monthlyAmount: 100, years: 61 }] })).toContain('61 Jahre')
   })
 
+  it('rejects an ETF without weight even if the sum is 100', () => {
+    const allocations = [...DEFAULT_DRAFT.allocations, { isin: 'DE0005933931', weight: 0 }]
+    expect(totalWeight(allocations)).toBe(100)
+    expect(validateDraft({ ...DEFAULT_DRAFT, allocations })).toContain('Gewicht über 0 %')
+  })
+
+  it('rejects invalid numbers', () => {
+    const [allocation, ...allocations] = DEFAULT_DRAFT.allocations
+    const [phase, ...phases] = DEFAULT_DRAFT.phases
+    expect(validateDraft({ ...DEFAULT_DRAFT, initialCapital: NaN })).toContain('Startkapital')
+    expect(validateDraft({ ...DEFAULT_DRAFT, inflationRate: NaN })).toContain('Inflation')
+    expect(validateDraft({ ...DEFAULT_DRAFT, allocations: [{ ...allocation, weight: NaN }, ...allocations] })).toContain('Gewicht')
+    expect(validateDraft({ ...DEFAULT_DRAFT, phases: [{ ...phase, monthlyAmount: NaN }, ...phases] })).toContain('Rate')
+    expect(validateDraft({ ...DEFAULT_DRAFT, phases: [{ ...phase, years: NaN }, ...phases] })).toContain('Phase')
+  })
+
   it('builds a timeline with start and end years', () => {
     const timeline = phaseTimeline([
       { monthlyAmount: 500, years: 10 },

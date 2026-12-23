@@ -1,6 +1,8 @@
 import type { Allocation, Phase, PlanDraft } from '../api/investment'
 
 export const MAX_YEARS = 60
+/** Kleinstes Gewicht, das das Backend annimmt. */
+const MIN_WEIGHT = 0.01
 
 export const DEFAULT_DRAFT: PlanDraft = {
   name: 'Mein Sparplan',
@@ -27,10 +29,16 @@ export function totalWeight(allocations: Allocation[]): number {
 /** Fehlermeldung, wenn der Entwurf so nicht simuliert werden kann, sonst null. */
 export function validateDraft(draft: PlanDraft): string | null {
   if (draft.allocations.length === 0) return 'Wähle mindestens einen ETF aus.'
+  if (!Number.isFinite(draft.initialCapital)) return 'Das Startkapital ist keine gültige Zahl.'
+  if (!Number.isFinite(draft.inflationRate)) return 'Die Inflation muss zwischen 0 und 20 % liegen.'
+  if (draft.allocations.some((a) => !Number.isFinite(a.weight))) return 'Jedes Gewicht muss zwischen 0 und 100 % liegen.'
+  if (draft.phases.some((p) => !Number.isFinite(p.monthlyAmount))) return 'Jede Rate muss eine gültige Zahl sein.'
+  if (draft.phases.some((p) => !Number.isFinite(p.years))) return `Jede Phase muss 1 bis ${MAX_YEARS} ganze Jahre dauern.`
   const isins = new Set(draft.allocations.map((a) => a.isin))
   if (isins.size !== draft.allocations.length) return 'Jeder ETF darf nur einmal vorkommen.'
   const weight = totalWeight(draft.allocations)
   if (Math.abs(weight - 100) > 0.01) return `Die Gewichte ergeben ${weight} % statt 100 %.`
+  if (draft.allocations.some((a) => a.weight < MIN_WEIGHT)) return 'Gib jedem ETF ein Gewicht über 0 % oder entferne ihn.'
   if (draft.phases.length === 0) return 'Lege mindestens eine Phase an.'
   if (draft.phases.some((p) => p.years < 1)) return 'Jede Phase muss mindestens ein Jahr dauern.'
   if (draft.phases.some((p) => p.monthlyAmount < 0)) return 'Raten dürfen nicht negativ sein.'

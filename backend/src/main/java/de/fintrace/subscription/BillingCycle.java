@@ -26,7 +26,11 @@ public enum BillingCycle {
     }
 
     public BigDecimal monthly(BigDecimal amount) {
-        return amount.multiply(BigDecimal.valueOf(paymentsPerYear))
-                .divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
+        return perMonth(amount.multiply(BigDecimal.valueOf(paymentsPerYear)));
+    }
+
+    /** Jahresbetrag pro Monat. Summen erst bilden und dann hier runden, sonst addieren sich Rundungsfehler. */
+    public static BigDecimal perMonth(BigDecimal yearly) {
+        return yearly.divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
     }
 }

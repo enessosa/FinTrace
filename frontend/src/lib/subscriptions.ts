@@ -1,4 +1,4 @@
-import type { BillingCycle } from '../api/subscriptions'
+import type { BillingCycle, Subscription } from '../api/subscriptions'
 
 export const CYCLE_LABELS: Record<BillingCycle, string> = {
   WEEKLY: 'Wöchentlich',
@@ -23,4 +23,10 @@ export function monthlyCost(amount: number, cycle: BillingCycle): number {
 
 export function yearlyCost(amount: number, cycle: BillingCycle): number {
   return Math.round(amount * PAYMENTS_PER_YEAR[cycle] * 100) / 100
+}
+
+/** Summen der aktiven Abos: erst summieren (in Cent), dann runden – wie im Backend. */
+export function activeTotals(subscriptions: Subscription[]): { monthly: number; yearly: number } {
+  const cents = subscriptions.filter((s) => s.active).reduce((sum, s) => sum + Math.round(s.yearlyCost * 100), 0)
+  return { monthly: Math.round(cents / 12) / 100, yearly: cents / 100 }
 }

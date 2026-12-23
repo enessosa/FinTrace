@@ -10,7 +10,7 @@ import {
 } from '../api/subscriptions'
 import { formatEuro } from '../lib/format'
 import { CYCLE_LABELS, monthlyCost, yearlyCost } from '../lib/subscriptions'
-import MoneyInput from './MoneyInput'
+import MoneyInput, { INVALID_AMOUNT } from './MoneyInput'
 
 interface SubscriptionDialogProps {
   subscription?: Subscription
@@ -31,7 +31,7 @@ function SubscriptionDialog({ subscription, knownCategories, onClose, onSaved }:
   const [error, setError] = useState<unknown>(null)
 
   async function save() {
-    if (name.trim() === '') return
+    if (name.trim() === '' || Number.isNaN(amount)) return
     setSaving(true)
     setError(null)
     const input = {
@@ -59,7 +59,7 @@ function SubscriptionDialog({ subscription, knownCategories, onClose, onSaved }:
       onClose={onClose}
       footerButtons={[
         { content: 'Abbrechen', onClick: onClose },
-        { content: 'Speichern', buttonType: 'primary', onClick: save, loading: saving, disabled: name.trim() === '' },
+        { content: 'Speichern', buttonType: 'primary', onClick: save, loading: saving, disabled: name.trim() === '' || Number.isNaN(amount) },
       ]}
     >
       <Stack gap="normal">
@@ -72,6 +72,7 @@ function SubscriptionDialog({ subscription, knownCategories, onClose, onSaved }:
           <FormControl>
             <FormControl.Label>Betrag</FormControl.Label>
             <MoneyInput value={amount} onChange={setAmount} step={0.01} />
+            {Number.isNaN(amount) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
           </FormControl>
           <FormControl>
             <FormControl.Label>Zyklus</FormControl.Label>

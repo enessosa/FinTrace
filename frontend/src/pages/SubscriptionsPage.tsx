@@ -11,7 +11,7 @@ import StatCard from '../components/StatCard'
 import SubscriptionDialog from '../components/SubscriptionDialog'
 import { formatEuro } from '../lib/format'
 import { visibleSubscriptions, type SubscriptionFilter, type SubscriptionSort } from '../lib/sortSubscriptions'
-import { CYCLE_LABELS } from '../lib/subscriptions'
+import { activeTotals, CYCLE_LABELS } from '../lib/subscriptions'
 import { seriesColor } from '../lib/palette'
 import { useApi } from '../lib/useApi'
 
@@ -36,10 +36,7 @@ function SubscriptionsPage() {
     () => [...new Set((list.data ?? []).map((s) => s.category).filter((c): c is string => !!c))].sort(),
     [list.data],
   )
-  const totals = rows.reduce(
-    (acc, s) => (s.active ? { monthly: acc.monthly + s.monthlyCost, yearly: acc.yearly + s.yearlyCost } : acc),
-    { monthly: 0, yearly: 0 },
-  )
+  const totals = activeTotals(rows)
 
   async function remove(s: Subscription) {
     const ok = await confirm({

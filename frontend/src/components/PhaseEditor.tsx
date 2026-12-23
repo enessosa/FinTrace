@@ -17,6 +17,8 @@ interface PhaseEditorProps {
 function PhaseEditor({ phases, onChange }: PhaseEditorProps) {
   const timeline = phaseTimeline(phases)
   const years = totalYears(phases)
+  // Solange eine Dauer ungültig ist, steht der Zeitraum dieser und der folgenden Phasen nicht fest.
+  const range = (start: number, end: number) => (Number.isNaN(end) ? 'Jahr –' : `Jahr ${start + 1}–${end}`)
 
   const update = (index: number, patch: Partial<Phase>) =>
     onChange(phases.map((p, i) => (i === index ? { ...p, ...patch } : p)))
@@ -29,10 +31,10 @@ function PhaseEditor({ phases, onChange }: PhaseEditorProps) {
             <div
               key={seg.index}
               className={`timeline__seg${seg.monthlyAmount === 0 ? ' timeline__seg--zero' : ''}`}
-              style={{ flexGrow: seg.years, flexBasis: 0 }}
-              title={`Phase ${seg.index + 1}: Jahr ${seg.startYear + 1}–${seg.endYear}, ${formatEuro(seg.monthlyAmount, { cents: false })}/Monat`}
+              style={{ flexGrow: seg.years || 1, flexBasis: 0 }}
+              title={`Phase ${seg.index + 1}: ${range(seg.startYear, seg.endYear)}, ${formatEuro(seg.monthlyAmount, { cents: false })}/Monat`}
             >
-              {formatEuro(seg.monthlyAmount, { cents: false })} · {seg.years} J.
+              {formatEuro(seg.monthlyAmount, { cents: false })} · {seg.years || '–'} J.
             </div>
           ))}
         </div>
@@ -43,7 +45,7 @@ function PhaseEditor({ phases, onChange }: PhaseEditorProps) {
           <div>
             <CounterLabel>{seg.index + 1}</CounterLabel>
             <div className="small muted" style={{ marginTop: 4 }}>
-              Jahr {seg.startYear + 1}–{seg.endYear}
+              {range(seg.startYear, seg.endYear)}
             </div>
           </div>
           <div className="phase__slider">
@@ -54,9 +56,9 @@ function PhaseEditor({ phases, onChange }: PhaseEditorProps) {
               id={`phase-amount-${seg.index}`}
               type="range"
               min={0}
-              max={Math.max(MAX_SLIDER_AMOUNT, seg.monthlyAmount)}
+              max={Math.max(MAX_SLIDER_AMOUNT, seg.monthlyAmount || 0)}
               step={25}
-              value={seg.monthlyAmount}
+              value={seg.monthlyAmount || 0}
               onChange={(e) => update(seg.index, { monthlyAmount: Number(e.target.value) })}
             />
             <MoneyInput
@@ -74,14 +76,15 @@ function PhaseEditor({ phases, onChange }: PhaseEditorProps) {
               id={`phase-years-${seg.index}`}
               type="range"
               min={1}
-              max={Math.max(MAX_SLIDER_YEARS, seg.years)}
+              max={Math.max(MAX_SLIDER_YEARS, seg.years || 0)}
               step={1}
-              value={seg.years}
+              value={seg.years || 1}
               onChange={(e) => update(seg.index, { years: Number(e.target.value) })}
             />
             <MoneyInput
               value={seg.years}
-              onChange={(value) => update(seg.index, { years: Math.max(1, Math.round(value)) })}
+              onChange={(years) => update(seg.index, { years })}
+              decimals={0}
               suffix="Jahre"
               min={1}
               max={MAX_YEARS}
@@ -103,7 +106,7 @@ function PhaseEditor({ phases, onChange }: PhaseEditorProps) {
           <Button
             size="small"
             leadingVisual={PlusIcon}
-            disabled={years >= MAX_YEARS}
+            disabled={!(years < MAX_YEARS)}
             onClick={() =>
               onChange([
                 ...phases,
