@@ -1,4 +1,4 @@
-import type { Allocation, Phase, PlanDraft } from '../api/investment'
+import type { Allocation, InvestmentPlan, Phase, PlanDraft } from '../api/investment'
 
 export const MAX_YEARS = 60
 /** Kleinstes Gewicht, das das Backend annimmt. */
@@ -16,6 +16,11 @@ export const DEFAULT_DRAFT: PlanDraft = {
     { monthlyAmount: 500, years: 10 },
     { monthlyAmount: 1000, years: 10 },
   ],
+}
+
+/** Der zuletzt angelegte Plan, bei gleichem Zeitpunkt der mit der höheren ID. */
+export function newestPlan(plans: InvestmentPlan[]): InvestmentPlan | undefined {
+  return [...plans].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id)[0]
 }
 
 export function totalYears(phases: Phase[]): number {
