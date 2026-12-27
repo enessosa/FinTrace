@@ -23,7 +23,7 @@ import PhaseEditor from '../components/PhaseEditor'
 import SimulationChart from '../components/SimulationChart'
 import StatCard from '../components/StatCard'
 import { formatEuro, formatPercent } from '../lib/format'
-import { DEFAULT_DRAFT, validateDraft } from '../lib/plan'
+import { DEFAULT_DRAFT, newestPlan, validateDraft } from '../lib/plan'
 import { useApi } from '../lib/useApi'
 import { useDebounced } from '../lib/useDebounced'
 
@@ -47,9 +47,20 @@ function InvestmentPage() {
   const [planId, setPlanId] = useState<number | null>(null)
   const [draft, setDraft] = useState<PlanDraft>(DEFAULT_DRAFT)
   const [dirty, setDirty] = useState(false)
+  const [preselected, setPreselected] = useState(false)
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState<unknown>(null)
   const [simulation, setSimulation] = useState<SimulationState>({ error: null })
+
+  // Beim Betreten der Seite einmalig den neuesten Plan öffnen; bereits begonnene Eingaben bleiben erhalten.
+  if (!preselected && plans.data) {
+    setPreselected(true)
+    const newest = newestPlan(plans.data)
+    if (newest && planId === null && !dirty && !saving) {
+      setPlanId(newest.id)
+      setDraft(toDraft(newest))
+    }
+  }
 
   const validationError = validateDraft(draft)
   const debouncedDraft = useDebounced(draft, 250)

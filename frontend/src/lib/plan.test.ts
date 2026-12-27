@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_DRAFT, evenWeights, phaseTimeline, totalWeight, totalYears, validateDraft } from './plan'
+import { DEFAULT_DRAFT, evenWeights, newestPlan, phaseTimeline, totalWeight, totalYears, validateDraft } from './plan'
 
 describe('plan helpers', () => {
   it('sums years and weights', () => {
@@ -44,6 +44,17 @@ describe('plan helpers', () => {
     expect(validateDraft({ ...DEFAULT_DRAFT, allocations: [{ ...allocation, weight: NaN }, ...allocations] })).toContain('Gewicht')
     expect(validateDraft({ ...DEFAULT_DRAFT, phases: [{ ...phase, monthlyAmount: NaN }, ...phases] })).toContain('Rate')
     expect(validateDraft({ ...DEFAULT_DRAFT, phases: [{ ...phase, years: NaN }, ...phases] })).toContain('Phase')
+  })
+
+  it('finds the most recently created plan regardless of order and later edits', () => {
+    const plan = (id: number, createdAt: string, updatedAt = createdAt) => ({ ...DEFAULT_DRAFT, id, createdAt, updatedAt })
+    const older = plan(1, '2026-01-01T10:00:00Z', '2026-12-01T10:00:00Z')
+    const newer = plan(2, '2026-06-01T10:00:00Z')
+    expect(newestPlan([older, newer])).toBe(newer)
+    expect(newestPlan([newer, older])).toBe(newer)
+    const sameTime = plan(3, newer.createdAt)
+    expect(newestPlan([sameTime, newer])).toBe(sameTime)
+    expect(newestPlan([])).toBeUndefined()
   })
 
   it('builds a timeline with start and end years', () => {
