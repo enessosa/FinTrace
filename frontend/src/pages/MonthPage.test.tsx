@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createReserve, fetchMonthPlans, saveMonthAmounts, saveMonthBalance, updateMonthEntry, type MonthPlan } from '../api/months'
-import { addMonths, currentMonth } from '../lib/month'
+import { addMonths, currentMonth, formatMonth } from '../lib/month'
 import MonthPage from './MonthPage'
 
 vi.mock('../api/months', () => ({
@@ -17,7 +17,8 @@ vi.mock('../api/months', () => ({
 
 const entry = { id: 7, name: 'Zahnarzt', amount: 80, type: 'EXPENSE' as const, month: currentMonth(), dueDate: null, done: false }
 
-const start = { main: 50, reserves: 250, savings: 1000, depot: 5000, measured: true }
+const start = { main: 50, reserves: 250, savings: 1000, depot: 5000, salary: 'PENDING' as const }
+const end = { main: 0, reserves: 250, savings: 1300, depot: 5500, salary: null }
 
 function planFor(month: string): MonthPlan {
   return {
@@ -53,7 +54,7 @@ describe('MonthPage', () => {
   it('puts the required balance of each account first', async () => {
     vi.mocked(fetchMonthPlans).mockImplementation((from, count) =>
       Promise.resolve(
-        Array.from({ length: count }, (_, i) => ({ ...planFor(addMonths(from, i)), start, mainFromIncome: 30, reserves: 0 })),
+        Array.from({ length: count }, (_, i) => ({ ...planFor(addMonths(from, i)), start, end, mainFromIncome: 30, reserves: 0 })),
       ),
     )
     fireEvent.click(await screen.findByRole('button', { name: 'Nächster Monat' }))
@@ -61,6 +62,25 @@ describe('MonthPage', () => {
     await waitFor(() => expect(card('Es fehlen 30,00 €')).toHaveTextContent('Main80,00 €Da sind 50,00 €'))
     expect(card('Reicht aus')).toHaveTextContent('Rückstellungen200,00 €Da sind 250,00 €')
     expect(screen.getByText(/300,00 € geplant/).closest('.stat')).toHaveTextContent('Sparkonto1.300,00 €')
+  })
+
+  it('checks the end-of-month balance against the next month', async () => {
+    vi.mocked(fetchMonthPlans).mockImplementation((from, count) =>
+      Promise.resolve(
+        Array.from({ length: count }, (_, i) => ({
+          ...planFor(addMonths(from, i)),
+          ...(i === 1 ? { start: { ...start, main: 90, salary: 'DISTRIBUTED' as const }, end, mainFromIncome: 0, reserves: 0 } : {}),
+        })),
+      ),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Nächster Monat' }))
+    const following = formatMonth(addMonths(currentMonth(), 2))
+    expect(await screen.findByText(`So viel muss für ${following} drauf sein`)).toBeInTheDocument()
+    expect(screen.getByText(`Reicht das Geld für ${following}?`)).toBeInTheDocument()
+    expect(screen.getByText(/ist schon verteilt/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Stände ändern' }))
+    expect(screen.getByRole('radio', { name: /^Ende/ })).toBeChecked()
+    expect(screen.getByRole('textbox', { name: 'Main' })).toHaveValue('90')
   })
 
   it('marks an entry as paid', async () => {
@@ -78,18 +98,22 @@ describe('MonthPage', () => {
     )
   })
 
-  it('saves an end-of-month stocktake as start of the next month, without the salary', async () => {
+  it('saves an end-of-month stocktake as entered and stays in the month', async () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Bestand aufnehmen' }))
     fireEvent.click(screen.getByRole('radio', { name: /^Ende/ }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Main' }), { target: { value: '2400,50' } })
-    fireEvent.change(screen.getByRole('textbox', { name: 'Rückstellungen' }), { target: { value: '150' } })
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Das Gehalt/ }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Main' }), { target: { value: '265,96' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Rückstellungen' }), { target: { value: '306' } })
+    // ohne Angabe zum Gehalt wäre unklar, was noch dazukommt
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('radio', { name: 'Schon verteilt' }))
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
-    const next = addMonths(currentMonth(), 1)
     await waitFor(() =>
-      expect(saveMonthBalance).toHaveBeenCalledWith(next, { main: -99.5, reserves: 150, savings: 0, depot: 0 }),
+      expect(saveMonthBalance).toHaveBeenCalledWith(addMonths(currentMonth(), 1), {
+        main: 265.96, reserves: 306, savings: 0, depot: 0, salary: 'DISTRIBUTED',
+      }),
     )
-    await waitFor(() => expect(fetchMonthPlans).toHaveBeenLastCalledWith(next, 6))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(fetchMonthPlans).toHaveBeenLastCalledWith(currentMonth(), 6)
   })
 
   it('creates a reserve and previews the monthly rate', async () => {

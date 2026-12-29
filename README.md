@@ -99,9 +99,11 @@ Es fehlt = Soll − Kontostand (mindestens 0)
 ```
 
 - **Bestandsaufnahme**: Stände der vier Konten am Anfang oder Ende eines Monats (Ende = Anfang des Folgemonats),
-  gespeichert ohne das Gehalt des neuen Monats. Auf Rückstellungen wird nur überwiesen, was bis zum Soll fehlt.
+  so wie sie auf den Konten stehen. Dazu gehört, ob das Gehalt noch nicht da, da oder schon verteilt ist – verteiltes
+  Gehalt zählt samt Anlage und Sparbetrag nicht noch einmal. Am Monatsende zeigt der Plan, ob es für den nächsten Monat reicht. Auf Rückstellungen wird nur überwiesen, was bis zum Soll fehlt.
   Folgemonate rechnen mit dem erwarteten Endstand weiter (höchstens 60 Monate), bis eine neue Bestandsaufnahme kommt.
   Ohne Bestandsaufnahme rechnet jeder Monat für sich.
+- Das **Gehalt** kommt am Monatsende und ist das Geld für den Folgemonat: Im Plan für Januar steht das Gehalt von Ende Dezember.
 - **Gehalt, Anlage, Sparbetrag, freies Ausgeben** gelten ab einem Monat oder nur für einen Monat. Ohne Eingabe: Einnahmen aus dem
   Monatsbudget, 500 € Anlage, sonst 0 €.
 - **Posten**: einmalige Einnahme oder Ausgabe in einem Monat, optional mit genauem Datum, abhakbar.
@@ -146,7 +148,7 @@ budget_category (id, name, color, sort_order)
 budget_item     (id, name, amount, type, category_id → budget_category, note)
 subscription    (id, name, amount, billing_cycle, category, start_date, active, note)
 month_amounts   (id, month, onward, income, investment, savings, spending)
-month_balance   (id, month, main, reserves, savings, depot)
+month_balance   (id, month, main, reserves, savings, depot, salary)
 month_entry     (id, name, amount, type, month, due_date, done)
 reserve         (id, name, amount, already_saved, start_month, due_month, due_date, paid_on)
 investment_plan (id, name, initial_capital, inflation_rate, allocations JSONB, phases JSONB, created_at, updated_at)

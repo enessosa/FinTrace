@@ -1,9 +1,8 @@
-import { Banner, Checkbox, Dialog, FormControl, Radio, RadioGroup, Stack } from '@primer/react'
+import { Banner, Dialog, FormControl, Radio, RadioGroup, Stack } from '@primer/react'
 import { useState } from 'react'
 import { describeError } from '../api/client'
-import { deleteMonthBalance, saveMonthBalance, type MonthPlan } from '../api/months'
-import { formatEuro } from '../lib/format'
-import { formatMonth, today } from '../lib/month'
+import { deleteMonthBalance, saveMonthBalance, type MonthPlan, type SalaryState } from '../api/months'
+import { addMonths, formatMonth, today } from '../lib/month'
 import MoneyInput, { INVALID_AMOUNT } from './MoneyInput'
 
 interface StocktakeDialogProps {
@@ -11,8 +10,7 @@ interface StocktakeDialogProps {
   /** Folgemonat: Das Ende eines Monats ist der Anfang des nächsten. */
   next: MonthPlan
   onClose: () => void
-  /** bekommt den Monat, zu dessen Beginn der Stand gilt */
-  onSaved: (month: string) => void
+  onSaved: () => void
 }
 
 const ACCOUNTS = [
@@ -21,6 +19,12 @@ const ACCOUNTS = [
   { key: 'savings', label: 'Sparkonto' },
   { key: 'depot', label: 'Depot' },
 ] as const
+
+const SALARY_STATES: { value: SalaryState; label: string; caption: string }[] = [
+  { value: 'DISTRIBUTED', label: 'Schon verteilt', caption: 'Depot und Sparkonto sind überwiesen, die Stände bleiben so.' },
+  { value: 'RECEIVED', label: 'Da, aber noch nicht verteilt', caption: 'Es liegt komplett auf Main.' },
+  { value: 'PENDING', label: 'Noch nicht da', caption: 'Es kommt zu den Ständen noch dazu.' },
+]
 
 const LATE_IN_MONTH = 20
 
@@ -33,22 +37,22 @@ const amountsOf = (plan: MonthPlan) => ({
 
 function StocktakeDialog({ plan, next, onClose, onSaved }: StocktakeDialogProps) {
   const [atEnd, setAtEnd] = useState(() => {
+    if (next.start?.salary) return true
     const now = today()
-    return !plan.start?.measured && now.startsWith(plan.month) && Number(now.slice(8)) >= LATE_IN_MONTH
+    return !plan.start?.salary && now.startsWith(plan.month) && Number(now.slice(8)) >= LATE_IN_MONTH
   })
   const target = atEnd ? next : plan
   const [amounts, setAmounts] = useState(() => amountsOf(target))
-  const [salaryIncluded, setSalaryIncluded] = useState(false)
+  const [salary, setSalary] = useState<SalaryState | null>(target.start?.salary ?? null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
   const invalid = ACCOUNTS.some((a) => Number.isNaN(amounts[a.key]))
-  const main = salaryIncluded ? Math.round((amounts.main - target.income) * 100) / 100 : amounts.main
 
   function choose(end: boolean) {
     setAtEnd(end)
     setAmounts(amountsOf(end ? next : plan))
-    setSalaryIncluded(false)
+    setSalary((end ? next : plan).start?.salary ?? null)
   }
 
   async function run(action: () => Promise<unknown>) {
@@ -56,7 +60,7 @@ function StocktakeDialog({ plan, next, onClose, onSaved }: StocktakeDialogProps)
     setError(null)
     try {
       await action()
-      onSaved(target.month)
+      onSaved()
     } catch (err) {
       setError(err)
       setSaving(false)
@@ -68,16 +72,16 @@ function StocktakeDialog({ plan, next, onClose, onSaved }: StocktakeDialogProps)
       title="Bestandsaufnahme"
       onClose={onClose}
       footerButtons={[
-        ...(target.start?.measured
+        ...(target.start?.salary
           ? [{ content: 'Entfernen', buttonType: 'danger' as const, onClick: () => run(() => deleteMonthBalance(target.month)), disabled: saving }]
           : []),
         { content: 'Abbrechen', onClick: onClose },
         {
           content: 'Speichern',
           buttonType: 'primary',
-          onClick: () => !invalid && run(() => saveMonthBalance(target.month, { ...amounts, main })),
+          onClick: () => !invalid && salary && run(() => saveMonthBalance(target.month, { ...amounts, salary })),
           loading: saving,
-          disabled: invalid,
+          disabled: invalid || salary === null,
         },
       ]}
     >
@@ -92,11 +96,10 @@ function StocktakeDialog({ plan, next, onClose, onSaved }: StocktakeDialogProps)
           <FormControl>
             <Radio value="end" defaultChecked={atEnd} />
             <FormControl.Label>Ende {formatMonth(plan.month)}</FormControl.Label>
-            <FormControl.Caption>Zählt als Anfangsstand für {formatMonth(next.month)}.</FormControl.Caption>
           </FormControl>
         </RadioGroup>
         <p className="small muted" style={{ margin: 0 }}>
-          Trag die Stände ein, bevor du für {formatMonth(target.month)} etwas überweist.
+          Trag genau das ein, was gerade auf den Konten steht.
         </p>
         {ACCOUNTS.map((a) => (
           <FormControl key={a.key}>
@@ -111,15 +114,16 @@ function StocktakeDialog({ plan, next, onClose, onSaved }: StocktakeDialogProps)
             {Number.isNaN(amounts[a.key]) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
           </FormControl>
         ))}
-        <FormControl>
-          <Checkbox checked={salaryIncluded} onChange={(e) => setSalaryIncluded(e.target.checked)} />
-          <FormControl.Label>Das Gehalt für {formatMonth(target.month)} ist schon auf Main</FormControl.Label>
-          <FormControl.Caption>
-            {salaryIncluded && !invalid
-              ? `Gespeichert wird der Stand ohne Gehalt: ${formatEuro(main)}.`
-              : `Dann werden ${formatEuro(target.income)} abgezogen, damit es nicht doppelt zählt.`}
-          </FormControl.Caption>
-        </FormControl>
+        <RadioGroup name="salary" key={target.month} required onChange={(value) => setSalary(value as SalaryState)}>
+          <RadioGroup.Label>Gehalt von Ende {formatMonth(addMonths(target.month, -1))}</RadioGroup.Label>
+          {SALARY_STATES.map((s) => (
+            <FormControl key={s.value}>
+              <Radio value={s.value} defaultChecked={salary === s.value} />
+              <FormControl.Label>{s.label}</FormControl.Label>
+              <FormControl.Caption>{s.caption}</FormControl.Caption>
+            </FormControl>
+          ))}
+        </RadioGroup>
       </Stack>
     </Dialog>
   )

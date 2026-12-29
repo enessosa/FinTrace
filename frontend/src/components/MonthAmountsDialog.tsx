@@ -2,7 +2,7 @@ import { Banner, Dialog, FormControl, Radio, RadioGroup, Stack } from '@primer/r
 import { useState } from 'react'
 import { describeError } from '../api/client'
 import { saveMonthAmounts, type MonthPlan } from '../api/months'
-import { formatMonth } from '../lib/month'
+import { addMonths, formatMonth } from '../lib/month'
 import MoneyInput, { INVALID_AMOUNT } from './MoneyInput'
 
 interface MonthAmountsDialogProps {
@@ -22,7 +22,7 @@ function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps)
   const [error, setError] = useState<unknown>(null)
 
   const fields = [
-    { label: 'Gehalt', value: income, set: setIncome },
+    { label: `Gehalt von Ende ${formatMonth(addMonths(plan.month, -1))}`, value: income, set: setIncome },
     { label: 'Anlage ins Depot', value: investment, set: setInvestment },
     { label: 'Aufs Sparkonto', value: savings, set: setSavings },
     { label: 'Zum freien Ausgeben auf Main', value: spending, set: setSpending },

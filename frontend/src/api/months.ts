@@ -27,13 +27,16 @@ export interface Reserve {
 
 export type ReserveInput = Omit<Reserve, 'id'>
 
+/** Gehalt noch nicht da / auf Main, aber nicht verteilt / schon auf die Konten verteilt */
+export type SalaryState = 'PENDING' | 'RECEIVED' | 'DISTRIBUTED'
+
 export interface Balances {
   main: number
   reserves: number
   savings: number
   depot: number
-  /** true: aus einer Bestandsaufnahme, false: hochgerechnet */
-  measured: boolean
+  /** null: hochgerechnet, sonst aus einer Bestandsaufnahme */
+  salary: SalaryState | null
 }
 
 export interface MonthPlan {
@@ -89,7 +92,7 @@ export interface MonthAmountsInput {
 export const fetchMonthPlans = (from: string, count: number) => get<MonthPlan[]>(`/months/${from}?count=${count}`)
 export const saveMonthAmounts = (month: string, input: MonthAmountsInput) => put<void>(`/months/${month}/amounts`, input)
 
-export const saveMonthBalance = (month: string, input: Omit<Balances, 'measured'>) => put<void>(`/months/${month}/balance`, input)
+export const saveMonthBalance = (month: string, input: Balances & { salary: SalaryState }) => put<void>(`/months/${month}/balance`, input)
 export const deleteMonthBalance = (month: string) => del(`/months/${month}/balance`)
 
 export const createMonthEntry = (input: MonthEntryInput) => post<MonthEntry>('/month-entries', input)

@@ -29,14 +29,15 @@ public final class MonthDtos {
             @NotNull @Digits(integer = 10, fraction = 2) BigDecimal main,
             @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal reserves,
             @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal savings,
-            @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal depot) {
+            @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal depot,
+            @NotNull SalaryState salary) {
     }
 
-    /** Kontostände. {@code measured}: aus einer Bestandsaufnahme, sonst hochgerechnet. */
+    /** Kontostände. {@code salary} ist nur bei einer Bestandsaufnahme gesetzt, sonst sind sie hochgerechnet. */
     public record Balances(BigDecimal main, BigDecimal reserves, BigDecimal savings, BigDecimal depot,
-            boolean measured) {
+            SalaryState salary) {
         static Balances of(MonthBalance b) {
-            return new Balances(b.main, b.reserves, b.savings, b.depot, true);
+            return new Balances(b.main, b.reserves, b.savings, b.depot, b.salary);
         }
     }
 
@@ -87,11 +88,11 @@ public final class MonthDtos {
      * Prognose eines Monats.
      *
      * @param amountsOnce      Gehalt, Anlage usw. sind eine Ausnahme nur für diesen Monat
-     * @param income           regelmäßiges Gehalt
+     * @param income           Gehalt für diesen Monat (kommt Ende des Vormonats)
      * @param extraIncome      einmalige Einnahmen des Monats
      * @param reserves         Überweisung aufs Rückstellungskonto; was dort schon liegt, ist abgezogen
      * @param reservesPlanned  Summe der Monatsraten ohne Blick auf den Kontostand
-     * @param rest             Einnahmen − Anlage − Rückstellungen
+     * @param rest             Einnahmen − Anlage − Rückstellungen; ist das Gehalt schon verteilt, ohne Gehalt und Anlage
      * @param savings          Überweisung aufs Sparkonto (aus dem Rest)
      * @param mainNeeded       Abos + feste Ausgaben + Ausgaben des Monats
      * @param spending         zusätzlich zum freien Ausgeben eingeplant

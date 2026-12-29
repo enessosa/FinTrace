@@ -102,7 +102,7 @@ class MonthResourceTest {
                 .body("[0].reservesPlanned", equalTo(200.0f))
                 .body("[0].incomeLeft", equalTo(1200.0f))
                 .body("[0].free", equalTo(1800.0f))
-                .body("start.measured", contains(true, false, false))
+                .body("start.salary", contains("PENDING", null, null))
                 .body("start.main", contains(1000.0f, 1800.0f, 2850.0f))
                 .body("reserves", contains(0.0f, 150.0f, 200.0f))
                 .body("end.reserves", contains(250.0f, 400.0f, 0.0f))
@@ -114,12 +114,37 @@ class MonthResourceTest {
         // eine neue Bestandsaufnahme ersetzt die Hochrechnung; fehlendes Geld wird aufgefüllt
         balance("2090-02", -100, 0);
         given().get("/api/months/2090-02").then()
-                .body("[0].start.measured", equalTo(true))
+                .body("[0].start.salary", equalTo("PENDING"))
                 .body("[0].mainFromIncome", equalTo(100.0f))
                 .body("[0].reserves", equalTo(400.0f));
 
         given().delete("/api/months/2090-02/balance").then().statusCode(204);
         given().delete("/api/months/2090-02/balance").then().statusCode(404);
+    }
+
+    @Test
+    void salaryAlreadyInTheBalancesIsNotCountedTwice() {
+        amounts("2090-01", 1121, 500, 400, true);
+        post("/api/month-entries", """
+                {"name":"Abo","amount":40,"type":"EXPENSE","month":"2090-01"}""");
+
+        salaryBalance("266.00", "DISTRIBUTED");
+        given().get("/api/months/2090-01?count=2").then()
+                .body("[0].mainFromIncome", equalTo(0.0f))
+                .body("[0].free", equalTo(226.0f))
+                .body("[0].end.savings", equalTo(400.0f))
+                .body("[0].end.depot", equalTo(6000.0f))
+                // ab dem Folgemonat zählt das nächste Gehalt wieder normal
+                .body("[1].start.main", equalTo(226.0f))
+                .body("[1].free", equalTo(447.0f))
+                .body("[1].end.savings", equalTo(800.0f));
+
+        // 266 + 1121: Gehalt ist da, aber Anlage und Sparen gehen noch ab
+        salaryBalance("1387.00", "RECEIVED");
+        given().get("/api/months/2090-01").then()
+                .body("[0].start.main", equalTo(1387.0f))
+                .body("[0].free", equalTo(447.0f))
+                .body("[0].end.savings", equalTo(800.0f));
     }
 
     @Test
@@ -143,9 +168,15 @@ class MonthResourceTest {
                 .put("/api/months/" + month + "/amounts").then().statusCode(204);
     }
 
+    private static void salaryBalance(String main, String salary) {
+        given().contentType(ContentType.JSON).body("""
+                {"main":%s,"reserves":0,"savings":400,"depot":6000,"salary":"%s"}""".formatted(main, salary))
+                .put("/api/months/2090-01/balance").then().statusCode(204);
+    }
+
     private static void balance(String month, int main, int reserves) {
         given().contentType(ContentType.JSON).body("""
-                {"main":%d,"reserves":%d,"savings":0,"depot":0}""".formatted(main, reserves))
+                {"main":%d,"reserves":%d,"savings":0,"depot":0,"salary":"PENDING"}""".formatted(main, reserves))
                 .put("/api/months/" + month + "/balance").then().statusCode(204);
     }
 

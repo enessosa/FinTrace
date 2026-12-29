@@ -48,6 +48,9 @@ function MonthPage() {
 
   // Beim Monatswechsel liegen kurz noch die Daten des alten Monats vor.
   const plan = plans.data?.[0].month === month ? plans.data[0] : undefined
+  const next = plan && plans.data?.[1]
+  // Liegt der Stand vom Monatsende vor, zählt nur noch, ob er für den nächsten Monat reicht.
+  const focus = next?.start?.salary ? next : plan
 
   const reloadAll = () => {
     plans.reload()
@@ -97,23 +100,30 @@ function MonthPage() {
       <ErrorBanner error={plans.error ?? reserves.error} onRetry={reloadAll} />
       <ErrorBanner error={actionError} />
 
-      {!plan ? (
+      {!plan || !focus ? (
         plans.loading && <Loading />
       ) : (
         <>
-          <StocktakeBar plan={plan} onOpen={() => setDialog({ kind: 'stocktake' })} />
-          <AccountCards plan={plan} />
+          <StocktakeBar plan={plan} next={next} onOpen={() => setDialog({ kind: 'stocktake' })} />
+          <AccountCards plan={focus} />
+          {focus !== plan && (
+            <p className="small">
+              <Button variant="link" onClick={() => setMonth(focus.month)}>
+                {formatMonth(focus.month)} im Detail ansehen
+              </Button>
+            </p>
+          )}
           <div className="grid grid--two">
             <Calculation
-              plan={plan}
+              plan={focus}
               onEdit={() => setDialog({ kind: 'amounts' })}
               onSaveRest={() =>
                 run(() =>
-                  saveMonthAmounts(plan.month, {
-                    income: plan.income,
-                    investment: plan.investment,
-                    savings: Math.round((plan.savings + plan.free) * 100) / 100,
-                    spending: plan.spending,
+                  saveMonthAmounts(focus.month, {
+                    income: focus.income,
+                    investment: focus.investment,
+                    savings: Math.round((focus.savings + focus.free) * 100) / 100,
+                    spending: focus.spending,
                     onward: false,
                   }),
                 )
@@ -145,79 +155,79 @@ function MonthPage() {
       {dialog?.kind === 'reserve' && (
         <ReserveDialog reserve={dialog.reserve} startMonth={month} onClose={closeDialog} onSaved={savedDialog} />
       )}
-      {dialog?.kind === 'stocktake' && plan && plans.data && (
+      {dialog?.kind === 'stocktake' && plan && next && (
         <StocktakeDialog
           plan={plan}
-          next={plans.data[1]}
+          next={next}
           onClose={closeDialog}
-          onSaved={(savedMonth) => {
-            savedDialog()
-            setMonth(savedMonth)
-          }}
+          onSaved={savedDialog}
         />
       )}
-      {dialog?.kind === 'amounts' && plan && <MonthAmountsDialog plan={plan} onClose={closeDialog} onSaved={savedDialog} />}
+      {dialog?.kind === 'amounts' && focus && <MonthAmountsDialog plan={focus} onClose={closeDialog} onSaved={savedDialog} />}
     </>
   )
 }
 
-function StocktakeBar({ plan, onOpen }: { plan: MonthPlan; onOpen: () => void }) {
+function StocktakeBar({ plan, next, onOpen }: { plan: MonthPlan; next?: MonthPlan; onOpen: () => void }) {
+  const atEnd = Boolean(next?.start?.salary)
+  const atStart = Boolean(plan.start?.salary)
   return (
     <div className="stocktake">
       <span className="grow">
-        {!plan.start ? (
+        {atEnd || atStart ? (
           <>
-            <strong>Noch keine Bestandsaufnahme.</strong> Trag ein, was auf den Konten liegt, dann rechnet der Plan damit.
+            <strong>Bestandsaufnahme</strong> {atEnd ? 'Ende' : 'Anfang'} {formatMonth(plan.month)} ist eingetragen.
           </>
-        ) : plan.start.measured ? (
-          <>
-            <strong>Bestandsaufnahme</strong> zu Beginn von {formatMonth(plan.month)} ist eingetragen.
-          </>
-        ) : (
+        ) : plan.start ? (
           <>
             <strong>Hochgerechnete Stände.</strong> Für {formatMonth(plan.month)} gibt es noch keine eigene Bestandsaufnahme.
           </>
+        ) : (
+          <>
+            <strong>Noch keine Bestandsaufnahme.</strong> Trag ein, was auf den Konten liegt, dann rechnet der Plan damit.
+          </>
         )}
       </span>
-      <Button onClick={onOpen}>{plan.start?.measured ? 'Stände ändern' : 'Bestand aufnehmen'}</Button>
+      <Button onClick={onOpen}>{atEnd || atStart ? 'Stände ändern' : 'Bestand aufnehmen'}</Button>
     </div>
   )
 }
 
+/** Soll und Ist der vier Konten für einen Monat. */
 function AccountCards({ plan }: { plan: MonthPlan }) {
-  const { start } = plan
+  const { start, end } = plan
+  const present = start?.salary ? 'Da sind' : 'Voraussichtlich da:'
   return (
     <>
-      <h2 className="section-title">So viel muss im {formatMonth(plan.month)} drauf sein</h2>
+      <h2 className="section-title">So viel muss für {formatMonth(plan.month)} drauf sein</h2>
       <div className="grid grid--stats">
-        <TargetCard label="Main" target={plan.mainTarget} missing={plan.mainFromIncome} balance={start?.main} measured={start?.measured} />
         <TargetCard
-          label="Rückstellungen"
-          target={plan.reservesNeeded}
-          missing={plan.reserves}
-          balance={start?.reserves}
-          measured={start?.measured}
+          label="Main"
+          target={plan.mainTarget}
+          missing={plan.mainFromIncome}
+          balance={start?.main}
+          present={present}
+          missingText={start?.salary === 'RECEIVED' ? 'Vom Gehalt hier lassen:' : undefined}
         />
-        <GrowingCard label="Sparkonto" added={plan.savings} balance={start?.savings} measured={start?.measured} />
-        <GrowingCard label="Depot" added={plan.investment} balance={start?.depot} measured={start?.measured} />
+        <TargetCard label="Rückstellungen" target={plan.reservesNeeded} missing={plan.reserves} balance={start?.reserves} present={present} />
+        <GrowingCard label="Sparkonto" planned={plan.savings} from={start?.savings} to={end?.savings} present={present} />
+        <GrowingCard label="Depot" planned={plan.investment} from={start?.depot} to={end?.depot} present={present} />
       </div>
     </>
   )
 }
-
-const balanceText = (balance: number, measured?: boolean) =>
-  measured ? `Da sind ${formatEuro(balance)}` : `Voraussichtlich da: ${formatEuro(balance)}`
 
 interface TargetCardProps {
   label: string
   target: number
   missing: number
   balance?: number
-  measured?: boolean
+  present: string
+  missingText?: string
 }
 
 /** Konto mit Bedarf: Soll, Ist und was fehlt. */
-function TargetCard({ label, target, missing, balance, measured }: TargetCardProps) {
+function TargetCard({ label, target, missing, balance, present, missingText }: TargetCardProps) {
   return (
     <StatCard
       label={label}
@@ -227,9 +237,17 @@ function TargetCard({ label, target, missing, balance, measured }: TargetCardPro
           'Noch kein Kontostand eingetragen'
         ) : (
           <>
-            {balanceText(balance, measured)}
+            {present} {formatEuro(balance)}
             <br />
-            {missing > 0 ? <strong className="text-danger">Es fehlen {formatEuro(missing)}</strong> : <strong className="text-success">Reicht aus</strong>}
+            {missing <= 0 ? (
+              <strong className="text-success">Reicht aus</strong>
+            ) : missingText ? (
+              <strong>
+                {missingText} {formatEuro(missing)}
+              </strong>
+            ) : (
+              <strong className="text-danger">Es fehlen {formatEuro(missing)}</strong>
+            )}
           </>
         )
       }
@@ -238,20 +256,21 @@ function TargetCard({ label, target, missing, balance, measured }: TargetCardPro
 }
 
 /** Konto ohne Bedarf: Es wächst nur um den geplanten Betrag. */
-function GrowingCard({ label, added, balance, measured }: { label: string; added: number; balance?: number; measured?: boolean }) {
+function GrowingCard({ label, planned, from, to, present }: { label: string; planned: number; from?: number; to?: number; present: string }) {
+  if (from === undefined || to === undefined) {
+    return <StatCard label={label} value={`+ ${formatEuro(planned)}`} hint="kommt dazu" />
+  }
+  const added = Math.round((to - from) * 100) / 100
   return (
     <StatCard
       label={label}
-      value={balance === undefined ? `+ ${formatEuro(added)}` : formatEuro(balance + added)}
+      value={formatEuro(to)}
       hint={
-        balance === undefined ? (
-          'kommt diesen Monat dazu'
-        ) : (
-          <>
-            {balanceText(balance, measured)}
-            <br />+ {formatEuro(added)} geplant
-          </>
-        )
+        <>
+          {present} {formatEuro(from)}
+          <br />
+          {added > 0 ? `+ ${formatEuro(added)} geplant` : <strong className="text-success">Nichts mehr zu tun</strong>}
+        </>
       }
     />
   )
@@ -264,31 +283,41 @@ interface CalculationProps {
 }
 
 function Calculation({ plan, onEdit, onSaveRest }: CalculationProps) {
-  const surplus = Math.max(0, (plan.start?.main ?? 0) - plan.mainTarget)
+  const distributed = plan.start?.salary === 'DISTRIBUTED'
+  const mainWithoutSalary = (plan.start?.main ?? 0) - (plan.start?.salary === 'RECEIVED' ? plan.income : 0)
+  const surplus = Math.max(0, mainWithoutSalary - plan.mainTarget)
   return (
     <Box
-      title="Reicht das Geld dafür?"
+      title={`Reicht das Geld für ${formatMonth(plan.month)}?`}
       actions={
         <Button size="small" leadingVisual={PencilIcon} onClick={onEdit}>
           Beträge anpassen
         </Button>
       }
     >
-      <SumRow label="Gehalt" value={plan.income} />
+      {distributed ? (
+        <div className="box__row muted">
+          Das Gehalt von Ende {formatMonth(addMonths(plan.month, -1))} ist schon verteilt und steckt in den Ständen.
+        </div>
+      ) : (
+        <SumRow label={`Gehalt von Ende ${formatMonth(addMonths(plan.month, -1))}`} value={plan.income} />
+      )}
       {plan.extraIncome > 0 && <SumRow label="Weitere Einnahmen" value={plan.extraIncome} />}
-      <SumRow label="Anlage ins Depot" value={-plan.investment} />
+      {!distributed && <SumRow label="Anlage ins Depot" value={-plan.investment} />}
       <SumRow label="Rückstellungen auffüllen" value={-plan.reserves} />
-      <SumRow label="= Rest zum Ausgeben oder Sparen" value={plan.rest} total />
+      {!distributed && <SumRow label="= Rest zum Ausgeben oder Sparen" value={plan.rest} total />}
       <SumRow label="Main auffüllen" value={-plan.mainFromIncome} />
-      <SumRow label="Sparkonto" value={-plan.savings} />
+      {!distributed && <SumRow label="Sparkonto" value={-plan.savings} />}
       {surplus > 0 && <SumRow label="Mehr auf Main als nötig" value={surplus} />}
       <SumRow label="= Übrig" value={plan.free} total />
       {plan.free > 0 && (
         <div className="box__row">
-          <span className="grow muted small">Das braucht kein Konto. Du kannst es diesen Monat sparen.</span>
-          <Button size="small" onClick={onSaveRest}>
-            Aufs Sparkonto einplanen
-          </Button>
+          <span className="grow muted small">Das braucht kein Konto. Du kannst es ausgeben oder sparen.</span>
+          {!distributed && (
+            <Button size="small" onClick={onSaveRest}>
+              Aufs Sparkonto einplanen
+            </Button>
+          )}
         </div>
       )}
       {plan.free < 0 && (
@@ -453,8 +482,8 @@ function TargetCell({ target, missing, known }: { target: number; missing: numbe
   )
 }
 
-function GrowingCell({ added, balance }: { added: number; balance?: number }) {
-  return <td className="num">{balance === undefined ? `+ ${formatEuro(added)}` : formatEuro(balance + added)}</td>
+function GrowingCell({ planned, balance }: { planned: number; balance?: number }) {
+  return <td className="num">{balance === undefined ? `+ ${formatEuro(planned)}` : formatEuro(balance)}</td>
 }
 
 function Forecast({ plans, onSelect }: { plans: MonthPlan[]; onSelect: (month: string) => void }) {
@@ -485,8 +514,8 @@ function Forecast({ plans, onSelect }: { plans: MonthPlan[]; onSelect: (month: s
                 </td>
                 <TargetCell target={p.mainTarget} missing={p.mainFromIncome} known={p.start !== null} />
                 <TargetCell target={p.reservesNeeded} missing={p.reserves} known={p.start !== null} />
-                <GrowingCell added={p.savings} balance={p.start?.savings} />
-                <GrowingCell added={p.investment} balance={p.start?.depot} />
+                <GrowingCell planned={p.savings} balance={p.end?.savings} />
+                <GrowingCell planned={p.investment} balance={p.end?.depot} />
                 <td className={`num${p.free < 0 ? ' text-danger' : ''}`}>{formatEuro(p.free)}</td>
               </tr>
             ))}

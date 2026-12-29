@@ -104,19 +104,29 @@ public class MonthService {
         BigDecimal subscriptionsTotal = sum(charges, Charge::amount);
         BigDecimal fixedTotal = sum(fixed, NamedAmount::amount);
         BigDecimal entriesTotal = sum(expenses, e -> e.amount);
-        BigDecimal rest = income.add(extraIncome).subtract(investment).subtract(reserveTotal);
+        // Verteiltes Gehalt steckt samt Anlage und Sparbetrag schon in den Ständen und darf nicht nochmal zählen.
+        SalaryState salary = start == null ? null : start.salary();
+        BigDecimal zero = Money.of(BigDecimal.ZERO);
+        boolean distributed = salary == SalaryState.DISTRIBUTED;
+        BigDecimal openIncome = distributed ? zero : income;
+        BigDecimal openInvestment = distributed ? zero : investment;
+        BigDecimal openSavings = distributed ? zero : savings;
+        BigDecimal rest = openIncome.add(extraIncome).subtract(openInvestment).subtract(reserveTotal);
         BigDecimal mainNeeded = subscriptionsTotal.add(fixedTotal).add(entriesTotal);
-        BigDecimal mainBalance = start == null ? Money.of(BigDecimal.ZERO) : start.main();
+        BigDecimal mainBalance = start == null ? zero : start.main();
+        if (salary == SalaryState.RECEIVED) {
+            mainBalance = mainBalance.subtract(income);
+        }
         BigDecimal mainTarget = mainNeeded.add(spending);
         BigDecimal mainFromIncome = missing(mainTarget, mainBalance);
-        BigDecimal free = mainBalance.add(rest).subtract(savings).subtract(mainTarget);
+        BigDecimal free = mainBalance.add(rest).subtract(openSavings).subtract(mainTarget);
         Balances end = start == null ? null
-                : new Balances(free, start.reserves().add(reserveTotal).subtract(payout), start.savings().add(savings),
-                        start.depot().add(investment), false);
+                : new Balances(free, start.reserves().add(reserveTotal).subtract(payout), start.savings().add(openSavings),
+                        start.depot().add(openInvestment), null);
         BigDecimal open = sum(expenses.stream().filter(e -> !e.done).toList(), e -> e.amount);
 
         return new MonthPlan(month, amounts != null && !amounts.onward, income, extraIncome, investment, reserveTotal, reservesPlanned, rest, savings,
-                mainNeeded, spending, mainTarget, mainFromIncome, rest.subtract(savings).subtract(mainFromIncome), open, free,
+                mainNeeded, spending, mainTarget, mainFromIncome, rest.subtract(openSavings).subtract(mainFromIncome), open, free,
                 subscriptionsTotal, fixedTotal, entriesTotal, reservesNeeded, reservesBalance, payout, start, end,
                 charges, fixed, entries.stream().map(EntryResponse::of).toList(), reserveMonths);
     }
@@ -162,6 +172,7 @@ public class MonthService {
         b.reserves = Money.of(request.reserves());
         b.savings = Money.of(request.savings());
         b.depot = Money.of(request.depot());
+        b.salary = request.salary();
         b.persist();
     }
 
