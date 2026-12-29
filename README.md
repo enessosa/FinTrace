@@ -1,8 +1,7 @@
 # FinTrace
 
-Persönliche **Finanz-Planung** im GitHub-Look: Monatsbudget planen, ETF-Sparpläne simulieren und
-Abos im Blick behalten. FinTrace ist ein **Planungswerkzeug** – es trackt keine echten Ausgaben,
-ein Import von Bankdaten ist bewusst *out of scope*.
+Persönliche **Finanz-Planung** im GitHub-Look: Monate und Rückstellungen planen, Monatsbudget festlegen,
+ETF-Sparpläne simulieren und Abos im Blick behalten. FinTrace ist ein **Planungswerkzeug** – ein Import von Bankdaten ist bewusst *out of scope*.
 
 - **Frontend:** React 19 + TypeScript + Vite, UI mit [Primer React](https://primer.style/react) (GitHubs Design-System), Diagramme mit Recharts
 - **Backend:** Quarkus 4 (Java 25), REST + Jackson, Hibernate ORM Panache, Flyway, PostgreSQL
@@ -19,9 +18,10 @@ ein Import von Bankdaten ist bewusst *out of scope*.
 | 1 | **Übersicht** | Dashboard: Einnahmen, geplante Ausgaben, frei verfügbarer Rest, Abo-Kosten, Sparplan-Prognose auf einen Blick |
 | 2 | **Monatsbudget** | Einnahmen und geplante Ausgaben je Kategorie eintragen; Visualisierung als Donut- und Balkendiagramm |
 | 3 | **Sparplan** | ETFs aus einer Liste bekannter ETFs auswählen und gewichten, monatliche Raten in **Phasen** planen (z. B. 10 Jahre 500 €, dann 10 Jahre 1.000 €) und die Entwicklung simulieren |
-| 4 | **Abos** | Alle Abos mit beliebigem Abrechnungszyklus (wöchentlich … jährlich) erfassen und die Gesamtkosten pro Monat/Jahr sehen |
+| 4 | **Monatsplan** | Pro Monat planen und abhaken, Rückstellungen anlegen, Prognose je Konto (Main, Rückstellungen, Sparkonto, Depot) |
+| 5 | **Abos** | Alle Abos mit beliebigem Abrechnungszyklus (wöchentlich … jährlich) erfassen und die Gesamtkosten pro Monat/Jahr sehen |
 
-**Nicht-Ziele:** Ausgaben-Tracking, Bank-Import, Mehrbenutzer/Login, Steuerberechnung (Abgeltungssteuer, Vorabpauschale), Echtzeit-Kurse.
+**Nicht-Ziele:** Bank-Import, Mehrbenutzer/Login, Steuerberechnung (Abgeltungssteuer, Vorabpauschale), Echtzeit-Kurse.
 
 ### 1.2 Sicht „Monatsbudget“
 
@@ -82,6 +82,26 @@ Flächendiagramm mit P10–P90-Band, erwartetem Verlauf und Einzahlungslinie; Ph
 - **Zusammenfassung**: Anzahl aktiver Abos, Kosten pro Monat / pro Jahr, Kosten je Kategorie, teuerstes Abo.
 - Tabelle im GitHub-Stil mit Filter (aktiv/alle) und Sortierung nach Kosten.
 
+### 1.4a Sicht „Monatsplan“
+
+Vier Konten: **Main** (Gehalt, Abos, laufende Ausgaben), **Rückstellungen** (größere Kosten, die sicher kommen),
+**Sparkonto** (Urlaub, Handy …) und **Depot** (langfristig).
+
+```
+Gehalt + weitere Einnahmen − Anlage − Rückstellungen = Rest zum Ausgeben oder Sparen
+Rest − Sparkonto = bleibt auf Main
+bleibt auf Main − (Abos + feste Ausgaben + Posten des Monats) = frei
+```
+
+- **Gehalt, Anlage, Sparbetrag** gelten ab einem Monat oder nur für einen Monat. Ohne Eingabe: Einnahmen aus dem
+  Monatsbudget, 500 € Anlage, 0 € Sparen.
+- **Posten**: einmalige Einnahme oder Ausgabe in einem Monat, optional mit genauem Datum, abhakbar.
+- **Rückstellung**: Betrag und Fälligkeitsmonat (optional Datum). Der fehlende Betrag wird gleichmäßig auf die Monate
+  vom Start bis einschließlich Fälligkeitsmonat verteilt. Bis sie als bezahlt markiert ist, bleibt überfälliges Geld im Soll-Stand.
+- **Abos** zählen in dem Monat, in dem sie laut Startdatum abgebucht werden, ohne Startdatum mit dem Monatsdurchschnitt.
+- **Feste Ausgaben** kommen aus dem Monatsbudget. Spar-Kategorien zählen nicht mit, weil Anlage und Sparen schon
+  in der Rechnung stehen. Änderungen an Budget und Abos wirken auch auf vergangene Monate.
+
 ### 1.5 REST-API
 
 | Methode | Pfad | Beschreibung |
@@ -94,6 +114,12 @@ Flächendiagramm mit P10–P90-Band, erwartetem Verlauf und Einzahlungslinie; Ph
 | GET/POST | `/api/subscriptions` | Abos |
 | PUT/DELETE | `/api/subscriptions/{id}` | |
 | GET | `/api/subscriptions/summary` | Gesamtkosten |
+| GET | `/api/months/{JJJJ-MM}?count=6` | Monatsplan und Prognose ab diesem Monat |
+| PUT | `/api/months/{JJJJ-MM}/amounts` | Gehalt, Anlage, Sparbetrag |
+| POST | `/api/month-entries` | Einzelner Posten |
+| PUT/DELETE | `/api/month-entries/{id}` | |
+| GET/POST | `/api/reserves` | Rückstellungen |
+| PUT/DELETE | `/api/reserves/{id}` | |
 | GET | `/api/etfs` | ETF-Katalog |
 | GET/POST | `/api/investment-plans` | Sparpläne |
 | GET/PUT/DELETE | `/api/investment-plans/{id}` | |
@@ -108,6 +134,9 @@ Geldbeträge sind im Backend `BigDecimal` (2 Nachkommastellen), Simulationswerte
 budget_category (id, name, color, sort_order)
 budget_item     (id, name, amount, type, category_id → budget_category, note)
 subscription    (id, name, amount, billing_cycle, category, start_date, active, note)
+month_amounts   (id, month, onward, income, investment, savings)
+month_entry     (id, name, amount, type, month, due_date, done)
+reserve         (id, name, amount, already_saved, start_month, due_month, due_date, paid_on)
 investment_plan (id, name, initial_capital, inflation_rate, allocations JSONB, phases JSONB, created_at, updated_at)
 ```
 
@@ -121,7 +150,7 @@ Browser ──► nginx (Frontend-Container, :80)
 
 ```
 FinTrace/
-├── backend/            Quarkus (budget/, subscription/, investment/ Pakete)
+├── backend/            Quarkus (budget/, month/, subscription/, investment/ Pakete)
 ├── frontend/           React + Vite + Primer
 ├── deploy/             compose.yaml + .env-Vorlage + Runner-Setup für den Heimserver
 ├── docker-compose.yml  Lokaler Start aus den Quellen

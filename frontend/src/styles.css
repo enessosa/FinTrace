@@ -340,6 +340,23 @@ body {
 .text-danger {
   color: var(--fgColor-danger);
 }
+.align-right {
+  text-align: right;
+}
+.month-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--base-size-8);
+}
+.month-nav strong {
+  min-width: 9em;
+  text-align: center;
+}
+.month-cell {
+  min-width: 9em;
+  white-space: nowrap;
+}
 .section-title {
   font-size: var(--text-title-size-small);
   font-weight: var(--base-text-weight-semibold);

@@ -1,0 +1,95 @@
+import { Banner, Dialog, FormControl, Stack, TextInput } from '@primer/react'
+import { useState } from 'react'
+import { describeError } from '../api/client'
+import { createReserve, updateReserve, type Reserve } from '../api/months'
+import { formatEuro } from '../lib/format'
+import { monthsInclusive } from '../lib/month'
+import MoneyInput, { INVALID_AMOUNT } from './MoneyInput'
+import MonthDateFields from './MonthDateFields'
+
+interface ReserveDialogProps {
+  reserve?: Reserve
+  /** Monat, ab dem eine neue Rückstellung angespart wird */
+  startMonth: string
+  onClose: () => void
+  onSaved: () => void
+}
+
+function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogProps) {
+  const start = reserve?.startMonth ?? startMonth
+  const [name, setName] = useState(reserve?.name ?? '')
+  const [amount, setAmount] = useState(reserve?.amount ?? 0)
+  const [alreadySaved, setAlreadySaved] = useState(reserve?.alreadySaved ?? 0)
+  const [due, setDue] = useState({ month: reserve?.dueMonth ?? start, date: reserve?.dueDate ?? null })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+
+  const amountsValid = amount > 0 && alreadySaved <= amount
+  const dueValid = due.month >= start
+  const invalid = name.trim() === '' || !amountsValid || !dueValid
+  const months = monthsInclusive(start, due.month)
+
+  async function save() {
+    if (invalid) return
+    setSaving(true)
+    setError(null)
+    const input = {
+      name: name.trim(),
+      amount,
+      alreadySaved,
+      startMonth: start,
+      dueMonth: due.month,
+      dueDate: due.date,
+      paidOn: reserve?.paidOn ?? null,
+    }
+    try {
+      if (reserve) await updateReserve(reserve.id, input)
+      else await createReserve(input)
+      onSaved()
+    } catch (err) {
+      setError(err)
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog
+      title={reserve ? 'Rückstellung bearbeiten' : 'Neue Rückstellung'}
+      onClose={onClose}
+      footerButtons={[
+        { content: 'Abbrechen', onClick: onClose },
+        { content: 'Speichern', buttonType: 'primary', onClick: save, loading: saving, disabled: invalid },
+      ]}
+    >
+      <Stack gap="normal">
+        {error !== null && <Banner variant="critical" title="Fehler" hideTitle description={describeError(error)} />}
+        <FormControl required>
+          <FormControl.Label>Name</FormControl.Label>
+          <TextInput block autoFocus value={name} placeholder="z. B. Kfz-Versicherung" onChange={(e) => setName(e.target.value)} />
+        </FormControl>
+        <FormControl required>
+          <FormControl.Label>Betrag</FormControl.Label>
+          <MoneyInput ariaLabel="Betrag" value={amount} onChange={setAmount} step={0.01} />
+          {Number.isNaN(amount) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
+        </FormControl>
+        <MonthDateFields label="Fällig im" from={start} month={due.month} date={due.date} onChange={(month, date) => setDue({ month, date })} />
+        <FormControl>
+          <FormControl.Label>Davon schon zurückgelegt</FormControl.Label>
+          <MoneyInput ariaLabel="Davon schon zurückgelegt" value={alreadySaved} onChange={setAlreadySaved} step={0.01} />
+          {Number.isNaN(alreadySaved) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
+          {alreadySaved > amount && <FormControl.Validation variant="error">Mehr als der Betrag selbst.</FormControl.Validation>}
+        </FormControl>
+        <p className="small muted" style={{ margin: 0 }} role="status">
+          {!dueValid
+            ? 'Die Fälligkeit liegt vor dem ersten Sparmonat.'
+            : amountsValid &&
+              (months === 1
+                ? `Du legst ${formatEuro(amount - alreadySaved)} in einem Monat zurück.`
+                : `Du legst ${months} Monate lang rund ${formatEuro((amount - alreadySaved) / months)} zurück.`)}
+        </p>
+      </Stack>
+    </Dialog>
+  )
+}
+
+export default ReserveDialog

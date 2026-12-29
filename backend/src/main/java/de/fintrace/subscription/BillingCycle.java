@@ -2,6 +2,7 @@ package de.fintrace.subscription;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 
 /** Abrechnungszyklus eines Abos und wie oft pro Jahr gezahlt wird. */
 public enum BillingCycle {
@@ -19,6 +20,11 @@ public enum BillingCycle {
 
     public int paymentsPerYear() {
         return paymentsPerYear;
+    }
+
+    /** Datum der n-ten Zahlung nach der ersten. */
+    public LocalDate paymentDate(LocalDate first, int n) {
+        return this == WEEKLY ? first.plusWeeks(n) : first.plusMonths((long) n * (12 / paymentsPerYear));
     }
 
     public BigDecimal yearly(BigDecimal amount) {

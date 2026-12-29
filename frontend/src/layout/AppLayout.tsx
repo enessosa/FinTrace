@@ -1,9 +1,10 @@
-import { CreditCardIcon, GraphIcon, HomeIcon, ListUnorderedIcon, PulseIcon } from '@primer/octicons-react'
+import { CalendarIcon, CreditCardIcon, GraphIcon, HomeIcon, ListUnorderedIcon, PulseIcon } from '@primer/octicons-react'
 import { UnderlineNav } from '@primer/react'
 import { Link, Outlet, useLocation } from 'react-router'
 
 const NAV = [
   { to: '/', label: 'Übersicht', icon: HomeIcon },
+  { to: '/monat', label: 'Monatsplan', icon: CalendarIcon },
   { to: '/budget', label: 'Monatsbudget', icon: ListUnorderedIcon },
   { to: '/sparplan', label: 'Sparplan', icon: GraphIcon },
   { to: '/abos', label: 'Abos', icon: CreditCardIcon },
