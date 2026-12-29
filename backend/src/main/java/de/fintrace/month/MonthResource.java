@@ -24,7 +24,8 @@ import java.util.List;
 @Path("/api")
 public class MonthResource {
 
-    private static final int MAX_MONTHS = 24;
+    /** Fünf Jahre, Anfang und Ende mitgezählt. */
+    private static final int MAX_MONTHS = 61;
 
     private final MonthService service;
 

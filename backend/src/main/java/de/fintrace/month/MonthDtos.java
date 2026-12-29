@@ -81,6 +81,8 @@ public final class MonthDtos {
      * @param start           Stände mit Gehalt, vor dem Verteilen
      * @param target          Stände, die am Monatsanfang da sein sollen. Ist {@code source} UNKNOWN, sind es bei
      *                        Sparkonto und Depot nur die Beträge, die dazukommen.
+     * @param depotValue      Depot mit der erwarteten Rendite des neuesten Sparplans, {@code null} ohne Sparplan.
+     *                        {@code target.depot} enthält nur die Einzahlungen seit der Bestandsaufnahme.
      * @param shortfall       so viel fehlt insgesamt, auch wenn das Sparkonto aufgebraucht wird
      */
     public record MonthPlan(
@@ -95,6 +97,7 @@ public final class MonthDtos {
             StartSource source,
             Balances start,
             Balances target,
+            BigDecimal depotValue,
             BigDecimal shortfall,
             List<ReserveMonth> reserveMonths) {
     }

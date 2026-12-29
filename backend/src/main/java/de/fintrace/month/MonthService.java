@@ -4,6 +4,7 @@ import de.fintrace.budget.BudgetItem;
 import de.fintrace.budget.BudgetItemType;
 import de.fintrace.common.ApiException;
 import de.fintrace.common.Money;
+import de.fintrace.investment.InvestmentPlanService;
 import de.fintrace.month.MonthDtos.AmountsRequest;
 import de.fintrace.month.MonthDtos.BalanceRequest;
 import de.fintrace.month.MonthDtos.Balances;
@@ -23,6 +24,7 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalDouble;
 import java.util.function.Function;
 
 @ApplicationScoped
@@ -32,6 +34,12 @@ public class MonthService {
     static final int MAX_PROJECTION_MONTHS = 60;
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
 
+    private final InvestmentPlanService investments;
+
+    public MonthService(InvestmentPlanService investments) {
+        this.investments = investments;
+    }
+
     // ---- Prognose ---------------------------------------------------------------------------
 
     @Transactional
@@ -39,6 +47,7 @@ public class MonthService {
         List<BudgetItem> budget = BudgetItem.listAll(Sort.by("name"));
         List<Subscription> subscriptions = Subscription.listActive();
         List<Reserve> reserves = Reserve.listAll();
+        OptionalDouble depotRate = investments.monthlyRate();
         List<MonthPlan> result = new ArrayList<>();
         // Ab der letzten Bestandsaufnahme durchrechnen: Was am Monatsende übrig ist, ist der Anfang des nächsten.
         // Beginnt vor dem gefragten Monat, damit auch die Differenz zur vorigen Bestandsaufnahme bekannt ist.
@@ -47,7 +56,7 @@ public class MonthService {
         Projection previous = null;
         YearMonth end = from.plusMonths(count);
         for (YearMonth m = last == null ? from : YearMonth.from(last.month); m.isBefore(end); m = m.plusMonths(1)) {
-            previous = project(m, previous, budget, subscriptions, reserves);
+            previous = project(m, previous, budget, subscriptions, reserves, depotRate);
             if (!m.isBefore(from)) {
                 result.add(previous.plan());
             }
@@ -80,7 +89,7 @@ public class MonthService {
     }
 
     private static Projection project(YearMonth month, Projection previous, List<BudgetItem> budget,
-            List<Subscription> subscriptions, List<Reserve> reserves) {
+            List<Subscription> subscriptions, List<Reserve> reserves, OptionalDouble depotRate) {
         BigDecimal zero = Money.of(BigDecimal.ZERO);
         Balances previousEnd = previous == null ? null : previous.end();
         // ---- Allgemeiner Plan aus dem Monatsbudget, außer es gibt für den Monat eine Ausnahme
@@ -127,13 +136,22 @@ public class MonthService {
         Balances target = new Balances(mainTarget, reservesTarget, savings.max(zero),
                 start.depot().add(toDepot));
 
+        // Der eingetragene Depotstand ist schon der echte Wert, danach wächst er mit der erwarteten Rendite.
+        BigDecimal depotValue = null;
+        if (depotRate.isPresent()) {
+            BigDecimal before = source == StartSource.PROJECTED
+                    ? previous.plan().depotValue().multiply(BigDecimal.valueOf(1 + depotRate.getAsDouble()))
+                    : start.depot();
+            depotValue = Money.of(before.add(toDepot));
+        }
+
         // Bei verteiltem Gehalt ist die Anlage schon im Depot und fehlt deshalb auf den anderen Konten.
         BigDecimal toDepotBefore = distributed ? investment : zero;
         MonthPlan plan = new MonthPlan(month, once != null, income, investment,
                 spending, previous == null ? null : previous.planned(),
                 measured == null || previous == null || !previous.sinceMeasured() ? null
                         : spent(previous.plan().target(), start, income, toDepotBefore), charges, source, start, target,
-                shortfall, reserveMonths);
+                depotValue, shortfall, reserveMonths);
         // Am Monatsende ist alles ausgegeben, was für den Monat auf Main lag.
         Balances end = source == StartSource.UNKNOWN ? null
                 : new Balances(shortfall.negate(), reservesEnd, target.savings(),

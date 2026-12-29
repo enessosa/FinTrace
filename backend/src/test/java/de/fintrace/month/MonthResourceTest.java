@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 
 import de.fintrace.budget.BudgetItem;
+import de.fintrace.investment.InvestmentPlan;
 import de.fintrace.subscription.Subscription;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -26,6 +27,7 @@ class MonthResourceTest {
             Reserve.deleteAll();
             BudgetItem.deleteAll();
             Subscription.deleteAll();
+            InvestmentPlan.deleteAll();
         });
     }
 
@@ -131,6 +133,22 @@ class MonthResourceTest {
     }
 
     @Test
+    void depotGrowsWithTheReturnOfTheSavingsPlan() {
+        budget(1000, 500, 0);
+        balance("2090-01", 0, 0, true);
+        given().get("/api/months/2090-01").then().body("[0].depotValue", equalTo(null));
+
+        // Geldmarkt: 2,0 % − 0,1 % Kosten
+        post("/api/investment-plans", """
+                {"name":"Test","allocations":[{"isin":"LU0290358497","weight":100}],
+                 "phases":[{"monthlyAmount":500,"years":1}]}""");
+        given().get("/api/months/2090-01?count=2").then()
+                // 6000 · 1,019^(1/12) + 500
+                .body("depotValue", contains(6000.0f, 6509.42f))
+                .body("target.depot", contains(6000.0f, 6500.0f));
+    }
+
+    @Test
     void shortfallIsReportedWhenSavingsRunOut() {
         // 600 auf Main + 400 gespart, gebraucht werden 1200 + 500
         budget(1000, 500, 1200);
@@ -148,6 +166,8 @@ class MonthResourceTest {
     void invalidInputIsRejected() {
         given().get("/api/months/2090-13").then().statusCode(400);
         given().get("/api/months/2090-01?count=0").then().statusCode(400);
+        given().get("/api/months/2090-01?count=62").then().statusCode(400);
+        given().get("/api/months/2090-01?count=61").then().statusCode(200).body("$", hasSize(61));
         given().contentType(ContentType.JSON).body("""
                 {"name":"X","amount":10,"alreadySaved":0,"startMonth":"2090-02","dueMonth":"2090-01"}""")
                 .post("/api/reserves").then().statusCode(400);

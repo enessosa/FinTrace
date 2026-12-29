@@ -6,7 +6,8 @@ import { createReserve, deleteMonthAmounts, fetchMonthPlans, saveMonthBalance, t
 import { addMonths, formatMonth, planningMonth } from '../lib/month'
 import MonthPage from './MonthPage'
 
-vi.mock('../api/months', () => ({
+vi.mock('../api/months', async (original) => ({
+  ...(await original<typeof import('../api/months')>()),
   fetchMonthPlans: vi.fn(),
   fetchReserves: vi.fn(() => Promise.resolve([])),
   createReserve: vi.fn(() => Promise.resolve()),
@@ -18,7 +19,7 @@ const month = planningMonth()
 
 const unknown: MonthPlan = {
   month, amountsOnce: false, income: 2500, investment: 500, spending: 300, plannedBefore: null, spentBefore: null,
-  subscriptionsTotal: 20, source: 'UNKNOWN', shortfall: 0, reserveMonths: [],
+  subscriptionsTotal: 20, source: 'UNKNOWN', depotValue: null, shortfall: 0, reserveMonths: [],
   start: { main: 2500, reserves: 0, savings: 0, depot: 0 },
   target: { main: 400, reserves: 200, savings: 1400, depot: 500 },
 }
@@ -80,6 +81,16 @@ describe('MonthPage', () => {
     renderPage(unknown)
     fireEvent.click(await screen.findByRole('button', { name: 'Nächster Monat' }))
     await waitFor(() => expect(fetchMonthPlans).toHaveBeenLastCalledWith(addMonths(month, 1), 6))
+  })
+
+  it('extends the forecast up to five years with yearly rows', async () => {
+    renderPage({ ...distributed, depotValue: 6500 })
+    fireEvent.click(await screen.findByRole('button', { name: '5 Jahre' }))
+    await waitFor(() => expect(fetchMonthPlans).toHaveBeenLastCalledWith(month, 61))
+    expect(await screen.findByRole('button', { name: formatMonth(addMonths(month, 60)) })).toBeInTheDocument()
+    expect(screen.getAllByRole('row')).toHaveLength(7)
+    // 400 + 200 + 1200 + 6500 Depotwert
+    expect(screen.getAllByText('8.300,00 €')).toHaveLength(6)
   })
 
   it('takes amounts from the budget and can reset an exception', async () => {

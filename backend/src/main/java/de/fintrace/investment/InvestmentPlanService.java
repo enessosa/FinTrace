@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalDouble;
 
 @ApplicationScoped
 public class InvestmentPlanService {
@@ -34,6 +35,13 @@ public class InvestmentPlanService {
         InvestmentPlan p = find(id);
         return simulation.simulate(new PlanModel.SimulationRequest(p.initialCapital.doubleValue(),
                 p.inflationRate.doubleValue(), p.allocations, p.phases));
+    }
+
+    /** Erwartete Monatsrendite des zuletzt angelegten Sparplans als Dezimalzahl, leer ohne Sparplan. */
+    public OptionalDouble monthlyRate() {
+        InvestmentPlan newest = InvestmentPlan.<InvestmentPlan>find("order by createdAt desc, id desc").firstResult();
+        return newest == null ? OptionalDouble.empty()
+                : OptionalDouble.of(SimulationService.monthlyRate(simulation.netReturn(newest.allocations)));
     }
 
     @Transactional

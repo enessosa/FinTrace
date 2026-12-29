@@ -99,8 +99,10 @@ Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit
 - **Depot** = Stand + Spar-Kategorien aus dem Monatsbudget. **Sparkonto** = alles, was die anderen Konten nicht brauchen.
 - **Gehalt, Anlage, Ausgaben** kommen aus dem Monatsbudget und lassen sich für einen einzelnen Monat ändern.
 - **Ausgegeben** wird nicht einzeln erfasst, sondern ergibt sich aus zwei aufeinanderfolgenden Bestandsaufnahmen (ohne Depot).
-- **Prognose**: erwartete Kontostände der nächsten sechs Monate als Liniendiagramm und Tabelle, ab der letzten Bestandsaufnahme
+- **Prognose**: erwartete Kontostände für 6 Monate, 1, 3 oder 5 Jahre als Liniendiagramm und Tabelle, mit Gesamtvermögen, ab der letzten Bestandsaufnahme
   (höchstens 60 Monate).
+- **Depotwert**: eingetragener Depotstand plus Einzahlungen aus dem Monatsbudget, verzinst mit der erwarteten Rendite des
+  zuletzt angelegten Sparplans. Dessen Raten und Phasen zählen hier nicht. Ohne Sparplan nur die Einzahlungen.
 - Abos zählen in dem Monat, in dem sie laut Startdatum abgebucht werden, ohne Startdatum mit dem Monatsdurchschnitt.
 
 ### 1.5 REST-API

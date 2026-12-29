@@ -1,5 +1,5 @@
 import { ChevronLeftIcon, ChevronRightIcon, PencilIcon, PlusIcon, TrashIcon } from '@primer/octicons-react'
-import { Button, Checkbox, IconButton, Label, useConfirm } from '@primer/react'
+import { Button, Checkbox, IconButton, Label, SegmentedControl, useConfirm } from '@primer/react'
 import { useCallback, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import {
@@ -7,6 +7,7 @@ import {
   deleteReserve,
   fetchMonthPlans,
   fetchReserves,
+  totalWealth,
   updateReserve,
   type MonthPlan,
   type Reserve,
@@ -24,7 +25,13 @@ import { formatEuro } from '../lib/format'
 import { addMonths, currentMonth, formatDay, formatMonth, planningMonth, today } from '../lib/month'
 import { useApi } from '../lib/useApi'
 
-const FORECAST_MONTHS = 6
+/** Ab einem Jahr zählt der Endmonat mit: „1 Jahr“ reicht von Januar bis Januar. */
+const RANGES = [
+  { label: '6 Monate', months: 6 },
+  { label: '1 Jahr', months: 13 },
+  { label: '3 Jahre', months: 37 },
+  { label: '5 Jahre', months: 61 },
+]
 
 type DialogState =
   | { kind: 'reserve'; reserve?: Reserve }
@@ -36,7 +43,8 @@ const cents = (value: number) => Math.round(value * 100) / 100
 
 function MonthPage() {
   const [month, setMonth] = useState(() => planningMonth())
-  const loadPlans = useCallback(() => fetchMonthPlans(month, FORECAST_MONTHS), [month])
+  const [range, setRange] = useState(RANGES[0].months)
+  const loadPlans = useCallback(() => fetchMonthPlans(month, range), [month, range])
   const plans = useApi(loadPlans)
   const reserves = useApi(fetchReserves)
   const confirm = useConfirm()
@@ -113,7 +121,12 @@ function MonthPage() {
             />
           </div>
           <div style={{ marginTop: 'var(--base-size-16)' }}>
-            <Forecast plans={(plans.data ?? []).filter((p) => p.source !== 'UNKNOWN')} onSelect={setMonth} />
+            <Forecast
+              plans={(plans.data ?? []).filter((p) => p.source !== 'UNKNOWN')}
+              range={range}
+              onRange={setRange}
+              onSelect={setMonth}
+            />
           </div>
         </>
       )}
@@ -319,7 +332,21 @@ function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => vo
   )
 }
 
-function Forecast({ plans, onSelect }: { plans: MonthPlan[]; onSelect: (month: string) => void }) {
+/** Bei langen Zeiträumen nur jede sechste bzw. zwölfte Zeile, dazu immer der erste Monat, in dem Geld fehlt. */
+function tableRows(plans: MonthPlan[]): MonthPlan[] {
+  const step = plans.length <= 13 ? 1 : plans.length <= 37 ? 6 : 12
+  const firstShortfall = plans.findIndex((p) => p.shortfall > 0)
+  return plans.filter((_, i) => i % step === 0 || i === firstShortfall)
+}
+
+interface ForecastProps {
+  plans: MonthPlan[]
+  range: number
+  onRange: (months: number) => void
+  onSelect: (month: string) => void
+}
+
+function Forecast({ plans, range, onRange, onSelect }: ForecastProps) {
   if (plans.length === 0) {
     return (
       <Box title="Prognose">
@@ -327,10 +354,25 @@ function Forecast({ plans, onSelect }: { plans: MonthPlan[]; onSelect: (month: s
       </Box>
     )
   }
+  const hasReturn = plans[0].depotValue !== null
   return (
     <Box title="Prognose: Kontostände am Monatsanfang">
       <div className="box__body">
-        <ForecastChart plans={plans} />
+        <SegmentedControl aria-label="Zeitraum der Prognose" size="small">
+          {RANGES.map((r) => (
+            <SegmentedControl.Button key={r.months} selected={range === r.months} onClick={() => onRange(r.months)}>
+              {r.label}
+            </SegmentedControl.Button>
+          ))}
+        </SegmentedControl>
+        <div style={{ marginTop: 'var(--base-size-16)' }}>
+          <ForecastChart plans={plans} />
+        </div>
+        {hasReturn && (
+          <p className="small muted" style={{ marginBottom: 0 }}>
+            Depotwert mit der erwarteten Rendite aus dem <Link to="/sparplan">Sparplan</Link>, ohne Garantie.
+          </p>
+        )}
       </div>
       <div className="table-scroll">
         <table className="table">
@@ -340,11 +382,12 @@ function Forecast({ plans, onSelect }: { plans: MonthPlan[]; onSelect: (month: s
               <th className="num">Main</th>
               <th className="num">Rückstellungen</th>
               <th className="num">Sparkonto</th>
-              <th className="num">Depot</th>
+              <th className="num">{hasReturn ? 'Depotwert' : 'Depot'}</th>
+              <th className="num">Gesamt</th>
             </tr>
           </thead>
           <tbody>
-            {plans.map((p) => (
+            {tableRows(plans).map((p) => (
               <tr key={p.month}>
                 <td className="month-cell">
                   <Button variant="link" onClick={() => onSelect(p.month)}>
@@ -357,7 +400,10 @@ function Forecast({ plans, onSelect }: { plans: MonthPlan[]; onSelect: (month: s
                 </td>
                 <td className="num">{formatEuro(p.target.reserves)}</td>
                 <td className="num">{formatEuro(p.target.savings)}</td>
-                <td className="num">{formatEuro(p.target.depot)}</td>
+                <td className="num">{formatEuro(p.depotValue ?? p.target.depot)}</td>
+                <td className="num">
+                  <strong>{formatEuro(totalWealth(p))}</strong>
+                </td>
               </tr>
             ))}
           </tbody>

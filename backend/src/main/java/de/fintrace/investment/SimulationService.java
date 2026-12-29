@@ -42,16 +42,26 @@ public class SimulationService {
 
     public SimulationResult simulate(SimulationRequest request) {
         validate(request);
-        double mu = 0;
+        double mu = netReturn(request.allocations());
         double sigma = 0;
         for (Allocation a : request.allocations()) {
             Etf etf = catalog.byIsin(a.isin()).orElseThrow();
             double w = a.weight() / 100.0;
-            mu += w * etf.netReturn();
             sigma += w * etf.volatility();
         }
-        return simulate(orZero(request.initialCapital()), request.phases(), mu / 100.0, sigma / 100.0,
+        return simulate(orZero(request.initialCapital()), request.phases(), mu, sigma / 100.0,
                 orZero(request.inflationRate()) / 100.0);
+    }
+
+    /** Erwartete Rendite p. a. nach Kosten als Dezimalzahl, gewichtet nach Allokation. */
+    double netReturn(List<Allocation> allocations) {
+        return allocations.stream()
+                .mapToDouble(a -> a.weight() / 100.0 * catalog.byIsin(a.isin()).orElseThrow().netReturn())
+                .sum() / 100.0;
+    }
+
+    static double monthlyRate(double yearly) {
+        return Math.pow(1 + yearly, 1.0 / 12) - 1;
     }
 
     /**
@@ -63,7 +73,7 @@ public class SimulationService {
         int months = monthlyPhase.length;
         int years = months / 12;
 
-        double monthlyRate = Math.pow(1 + mu, 1.0 / 12) - 1;
+        double monthlyRate = monthlyRate(mu);
         double logMean = Math.log(1 + mu) / 12;
         double logSd = sigma / Math.sqrt(12);
 

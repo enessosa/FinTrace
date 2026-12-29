@@ -44,9 +44,15 @@ export interface MonthPlan {
   start: Balances
   /** Soll am Monatsanfang; bei UNKNOWN sind Sparkonto und Depot nur die Beträge, die dazukommen */
   target: Balances
+  /** Depot mit der erwarteten Rendite aus dem Sparplan, null ohne Sparplan; target.depot sind nur die Einzahlungen */
+  depotValue: number | null
   shortfall: number
   reserveMonths: { id: number; needed: number }[]
 }
+
+/** Alle vier Konten zusammen, das Depot mit erwarteter Rendite. */
+export const totalWealth = ({ target, depotValue }: MonthPlan) =>
+  target.main + target.reserves + target.savings + (depotValue ?? target.depot)
 
 export interface MonthAmountsInput {
   income: number
