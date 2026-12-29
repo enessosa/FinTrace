@@ -43,22 +43,23 @@ public final class MonthDtos {
             @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal alreadySaved,
             @NotNull YearMonth startMonth,
             Boolean monthly,
+            Boolean debited,
             YearMonth dueMonth,
             LocalDate dueDate,
             LocalDate paidOn) {
     }
 
     public record ReserveResponse(Long id, String name, BigDecimal amount, BigDecimal alreadySaved,
-            YearMonth startMonth, boolean monthly, YearMonth dueMonth, LocalDate dueDate, LocalDate paidOn) {
+            YearMonth startMonth, boolean monthly, boolean debited, YearMonth dueMonth, LocalDate dueDate, LocalDate paidOn) {
         static ReserveResponse of(Reserve r) {
-            return new ReserveResponse(r.id, r.name, r.amount, r.alreadySaved, r.start(), r.monthly,
+            return new ReserveResponse(r.id, r.name, r.amount, r.alreadySaved, r.start(), r.monthly, r.debited,
                     r.monthly ? null : r.due(), r.dueDate,
                     r.paidOn);
         }
     }
 
-    /** Rate einer Rückstellung in einem Monat. */
-    public record ReserveMonth(Long id, BigDecimal contribution) {
+    /** Was für eine Rückstellung am Monatsanfang auf dem Konto sein muss. */
+    public record ReserveMonth(Long id, BigDecimal needed) {
     }
 
     public enum StartSource {
@@ -75,8 +76,7 @@ public final class MonthDtos {
      * Plan für einen Monat. Das Gehalt kommt am Ende des Vormonats und wird dann von Main aus verteilt.
      *
      * @param amountsOnce     Gehalt, Anlage usw. sind eine Ausnahme nur für diesen Monat
-     * @param reservesPlanned geht regulär auf Rückstellungen: Summe aller Raten
-     * @param mainPlannedBefore im Vormonat zum Ausgeben auf Main eingeplant
+     * @param plannedBefore   im Vormonat zum Ausgeben eingeplant: Main und fällige Rückstellungen
      * @param spentBefore     im Vormonat tatsächlich ausgegeben: Differenz der Bestandsaufnahmen, {@code null}
      *                        wenn eine von beiden fehlt
      * @param start           Stände mit Gehalt, vor dem Verteilen
@@ -90,8 +90,7 @@ public final class MonthDtos {
             BigDecimal income,
             BigDecimal investment,
             BigDecimal spending,
-            BigDecimal reservesPlanned,
-            BigDecimal mainPlannedBefore,
+            BigDecimal plannedBefore,
             BigDecimal spentBefore,
             BigDecimal subscriptionsTotal,
             BigDecimal fixedTotal,

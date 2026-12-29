@@ -2,6 +2,7 @@ package de.fintrace.month;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
@@ -75,8 +76,7 @@ class MonthResourceTest {
 
         given().get("/api/months/2090-01?count=4").then()
                 .body("source", contains("MEASURED", "PROJECTED", "PROJECTED", "PROJECTED"))
-                // Rückstellungen: 100 feste Rücklage, für die Steuer sind von 200 schon 50 da
-                // 2050 − 300 Main − 250 Rückstellungen − 500 Depot bleiben fürs Sparkonto
+                // 2050 + 50 + 400 − 300 Main − 300 Rückstellungen − 500 Depot bleiben fürs Sparkonto
                 .body("target.main", everyItem(equalTo(300.0f)))
                 .body("target.reserves", contains(300.0f, 600.0f, 900.0f, 400.0f))
                 .body("target.depot", contains(6500.0f, 7000.0f, 7500.0f, 8000.0f))
@@ -88,25 +88,21 @@ class MonthResourceTest {
 
     @Test
     void distributedSalaryOnlyNeedsCorrections() {
-        amounts("2090-01", 1121, 500, 40, true);
-        fixedReserve(100, "2090-01");
+        amounts("2090-01", 1121, 500, 240, true);
+        post("/api/reserves", """
+                {"name":"KV","amount":150,"alreadySaved":0,"startMonth":"2090-01","monthly":true,"debited":true}""");
+        reserve("Ticket", 50, "2090-01", "2090-01");
         balance("2090-01", 266, 306, true);
-        given().get("/api/months/2090-01?count=2").then()
-                // Main ist um 226 zu hoch, Anlage und Rücklage sind schon überwiesen
-                .body("[0].target.main", equalTo(40.0f))
-                .body("[0].target.reserves", equalTo(306.0f))
+        given().get("/api/months/2090-01?count=3").then()
+                // Main ist um 26 und Rückstellungen um 106 zu hoch, beides geht aufs Sparkonto
+                .body("target.main", everyItem(equalTo(240.0f)))
+                .body("target.reserves", contains(200.0f, 150.0f, 150.0f))
+                .body("[0].reserveMonths.needed", containsInAnyOrder(150.0f, 50.0f))
+                .body("[0].target.savings", equalTo(532.0f))
                 .body("[0].target.depot", equalTo(6000.0f))
-                .body("[0].target.savings", equalTo(626.0f))
-                // ab dem Folgemonat läuft alles wieder normal
-                .body("[1].target.reserves", equalTo(406.0f))
-                .body("[1].target.savings", equalTo(1107.0f));
-
-        // fehlt etwas auf Rückstellungen, wird es auch nach dem Verteilen vorgeschlagen
-        reserve("Steuer", 400, "2090-01", "2090-01");
-        given().get("/api/months/2090-01").then()
-                // 306 − 100 feste Rücklage = 206 für die Steuer
-                .body("[0].target.reserves", equalTo(500.0f))
-                .body("[0].target.savings", equalTo(432.0f));
+                // ab dem Folgemonat zählt wieder das Gehalt: 1121 − 500 − 240 − 150 = 231
+                .body("target.savings", contains(532.0f, 763.0f, 994.0f))
+                .body("[2].target.depot", equalTo(7000.0f));
     }
 
     @Test
@@ -118,7 +114,7 @@ class MonthResourceTest {
         balance("2090-02", 2250, 0, false);
         given().get("/api/months/2090-01?count=3").then()
                 .body("spentBefore", contains(null, 1250.0f, null))
-                .body("[1].mainPlannedBefore", equalTo(300.0f));
+                .body("[1].plannedBefore", equalTo(300.0f));
         // schon verteilt: 500 sind im Depot und nicht ausgegeben
         balance("2090-02", 1750, 0, true);
         given().get("/api/months/2090-02").then().body("[0].spentBefore", equalTo(1250.0f));

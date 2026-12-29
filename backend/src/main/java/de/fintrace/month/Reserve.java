@@ -16,7 +16,8 @@ import java.time.temporal.ChronoUnit;
 
 /**
  * Rückstellung. Entweder ein Posten mit Fälligkeit, dessen fehlender Betrag gleichmäßig auf die Monate vom Start bis
- * einschließlich Fälligkeitsmonat verteilt wird, oder eine feste Rücklage, die jeden Monat um denselben Betrag wächst.
+ * einschließlich Fälligkeitsmonat verteilt wird, oder eine feste Rücklage, für die jeden Monat derselbe Betrag
+ * zurückgelegt wird.
  */
 @Entity
 @Table(name = "reserve")
@@ -36,6 +37,10 @@ public class Reserve extends PanacheEntityBase {
     @Column(nullable = false)
     public boolean monthly;
 
+    /** Nur bei festen Rücklagen: wird jeden Monat abgebucht, sonst sammelt sie sich an. */
+    @Column(nullable = false)
+    public boolean debited;
+
     /** Betrag, der beim Anlegen schon auf dem Rückstellungskonto lag. */
     @Column(name = "already_saved", nullable = false, precision = 12, scale = 2)
     public BigDecimal alreadySaved;
@@ -53,48 +58,48 @@ public class Reserve extends PanacheEntityBase {
     @Column(name = "paid_on")
     public LocalDate paidOn;
 
-    /** Betrag, der in diesem Monat aufs Rückstellungskonto geht. */
-    public BigDecimal contributionIn(YearMonth month) {
-        if (monthly) {
-            return Money.of(month.isBefore(start()) ? BigDecimal.ZERO : amount);
-        }
-        if (month.isBefore(start()) || month.isAfter(due()) || isPaidBefore(month)) {
+    /**
+     * Betrag, der am Monatsanfang auf dem Konto sein muss.
+     *
+     * @param measured für den Monat gibt es eine Bestandsaufnahme: Dann liegt auch das Geld für noch unbezahlte Posten
+     *                 aus dem Vormonat noch auf dem Konto
+     */
+    public BigDecimal neededIn(YearMonth month, YearMonth current, boolean measured) {
+        if (month.isBefore(start())) {
             return Money.of(BigDecimal.ZERO);
         }
-        return savedUntil(month).subtract(savedUntil(month.minusMonths(1)));
-    }
-
-    /** Was eine feste Rücklage bis einschließlich dieses Monats angesammelt hat. */
-    public BigDecimal accumulatedUntil(YearMonth month) {
-        long months = Math.max(0, ChronoUnit.MONTHS.between(start(), month) + 1);
-        return Money.of(monthly ? amount.multiply(BigDecimal.valueOf(months)) : BigDecimal.ZERO);
+        if (monthly) {
+            return debited ? Money.of(amount) : accumulatedUntil(month);
+        }
+        boolean paidThisMonth = payoutMonth().equals(month);
+        boolean unpaid = measured && paidOn == null;
+        return paidThisMonth || unpaid ? savedUntil(month) : balanceAtEndOf(month, current);
     }
 
     /**
-     * Betrag, der am Monatsende noch für einen Posten mit Fälligkeit auf dem Konto liegen muss. Geplant wird mit Zahlung im
-     * Fälligkeitsmonat; ist der schon vorbei und nichts bezahlt, bleibt das Geld gebunden.
+     * Betrag, der am Monatsende noch auf dem Konto liegen muss. Geplant wird mit Zahlung im Fälligkeitsmonat; ist der
+     * schon vorbei und nichts bezahlt, bleibt das Geld gebunden.
      */
     public BigDecimal balanceAtEndOf(YearMonth month, YearMonth current) {
+        if (month.isBefore(start())) {
+            return Money.of(BigDecimal.ZERO);
+        }
+        if (monthly) {
+            return debited ? Money.of(BigDecimal.ZERO) : accumulatedUntil(month);
+        }
         boolean gone = paidOn != null
                 ? !YearMonth.from(paidOn).isAfter(month)
                 : !due().isAfter(month) && !due().isBefore(current);
-        return month.isBefore(start()) || gone ? Money.of(BigDecimal.ZERO) : savedUntil(month);
+        return gone ? Money.of(BigDecimal.ZERO) : savedUntil(month);
     }
 
-    /** Betrag, der für einen Posten mit Fälligkeit im Monat da sein muss, bevor er bezahlt wird. */
-    public BigDecimal neededIn(YearMonth month, YearMonth current) {
-        return payoutMonth().equals(month) && !month.isBefore(start())
-                ? savedUntil(month)
-                : balanceAtEndOf(month, current);
+    private BigDecimal accumulatedUntil(YearMonth month) {
+        return Money.of(amount.multiply(BigDecimal.valueOf(ChronoUnit.MONTHS.between(start(), month) + 1)));
     }
 
     /** Monat, in dem das Geld vom Rückstellungskonto abgeht. */
-    public YearMonth payoutMonth() {
+    private YearMonth payoutMonth() {
         return paidOn != null ? YearMonth.from(paidOn) : due();
-    }
-
-    boolean isPaidBefore(YearMonth month) {
-        return paidOn != null && YearMonth.from(paidOn).isBefore(month);
     }
 
     YearMonth start() {

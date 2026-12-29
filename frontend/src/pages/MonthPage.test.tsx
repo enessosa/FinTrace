@@ -16,7 +16,7 @@ vi.mock('../api/months', () => ({
 const month = planningMonth()
 
 const unknown: MonthPlan = {
-  month, amountsOnce: false, income: 2500, investment: 500, spending: 300, reservesPlanned: 200, mainPlannedBefore: null, spentBefore: null,
+  month, amountsOnce: false, income: 2500, investment: 500, spending: 300, plannedBefore: null, spentBefore: null,
   subscriptionsTotal: 20, fixedTotal: 0, source: 'UNKNOWN', shortfall: 0, reserveMonths: [],
   start: { main: 2500, reserves: 0, savings: 0, depot: 0 },
   target: { main: 400, reserves: 200, savings: 1400, depot: 500 },
@@ -25,9 +25,9 @@ const unknown: MonthPlan = {
 const distributed: MonthPlan = {
   ...unknown,
   source: 'MEASURED_DISTRIBUTED',
-  mainPlannedBefore: 400,
+  plannedBefore: 400,
   spentBefore: 520,
-  start: { main: 650, reserves: 150, savings: 1000, depot: 6000 },
+  start: { main: 650, reserves: 250, savings: 900, depot: 6000 },
   target: { main: 400, reserves: 200, savings: 1200, depot: 6000 },
 }
 
@@ -54,11 +54,11 @@ describe('MonthPage', () => {
   it('shows the target balances and the corrections after distributing', async () => {
     renderPage(distributed)
     expect(await screen.findByText(`So viel soll Anfang ${formatMonth(month)} drauf sein`)).toBeInTheDocument()
-    expect(card('Main')).toHaveTextContent('Main400,00 €Jetzt 650,00 €250,00 € zu viel, verteilen')
-    expect(card('Rückstellungen')).toHaveTextContent('200,00 €Jetzt 150,00 €50,00 € von Main hierher')
-    expect(card('Sparkonto')).toHaveTextContent('1.200,00 €Jetzt 1.000,00 €200,00 € von Main hierher')
+    expect(card('Main')).toHaveTextContent('Main400,00 €Jetzt 650,00 €250,00 € zu viel')
+    expect(card('Rückstellungen')).toHaveTextContent('200,00 €Jetzt 250,00 €50,00 € zu viel')
+    expect(card('Sparkonto')).toHaveTextContent('1.200,00 €Jetzt 900,00 €300,00 € dazu')
     expect(card('Depot')).toHaveTextContent('6.000,00 €Passt')
-    expect(screen.getByText(/ausgegeben:/)).toHaveTextContent('520,00 € (für Main geplant: 400,00 €)')
+    expect(screen.getByText(/ausgegeben:/)).toHaveTextContent('520,00 € (geplant: 400,00 €)')
     expect(screen.getByText('Prognose: Kontostände am Monatsanfang')).toBeInTheDocument()
   })
 
@@ -92,7 +92,7 @@ describe('MonthPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     await waitFor(() =>
       expect(createReserve).toHaveBeenCalledWith({
-        name: 'Steuer', amount: 600, alreadySaved: 0, startMonth: month, monthly: false, dueMonth, dueDate: null, paidOn: null,
+        name: 'Steuer', amount: 600, alreadySaved: 0, startMonth: month, monthly: false, debited: false, dueMonth, dueDate: null, paidOn: null,
       }),
     )
   })
@@ -103,11 +103,12 @@ describe('MonthPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Jeden Monat fest' }))
     fireEvent.change(screen.getByRole('textbox', { name: /^Name/ }), { target: { value: 'Notgroschen' } })
     fireEvent.change(screen.getByRole('textbox', { name: 'Betrag pro Monat' }), { target: { value: '50' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Wird jeden Monat abgebucht' }))
     expect(screen.queryByRole('combobox', { name: 'Fällig im' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     await waitFor(() =>
       expect(createReserve).toHaveBeenCalledWith({
-        name: 'Notgroschen', amount: 50, alreadySaved: 0, startMonth: month, monthly: true, dueMonth: null, dueDate: null, paidOn: null,
+        name: 'Notgroschen', amount: 50, alreadySaved: 0, startMonth: month, monthly: true, debited: false, dueMonth: null, dueDate: null, paidOn: null,
       }),
     )
   })

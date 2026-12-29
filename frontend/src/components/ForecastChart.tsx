@@ -1,9 +1,8 @@
-import { Bar, BarChart, BarStack, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { MonthPlan } from '../api/months'
 import { formatEuro } from '../lib/format'
 import { formatMonth, formatMonthShort } from '../lib/month'
 
-/** Reihenfolge = Stapel von unten nach oben. */
 const ACCOUNTS = [
   { key: 'main', label: 'Main', color: 'var(--series-1)' },
   { key: 'reserves', label: 'Rückstellungen', color: 'var(--series-3)' },
@@ -22,10 +21,10 @@ function ForecastTooltip({ active, payload }: TooltipProps) {
   return (
     <div className="chart-tooltip">
       <div className="chart-tooltip__title">Anfang {formatMonth(month)}</div>
-      {ACCOUNTS.toReversed().map((a) => (
+      {ACCOUNTS.map((a) => (
         <div className="chart-tooltip__row" key={a.key}>
           <span>
-            <span className="swatch" style={{ background: a.color }} />
+            <span className="legend__line" style={{ background: a.color }} />
             {a.label}
           </span>
           <strong className="num">{formatEuro(target[a.key])}</strong>
@@ -45,7 +44,7 @@ function ForecastChart({ plans }: { plans: MonthPlan[] }) {
     <>
       <div className="chart chart--small" role="img" aria-label="Erwartete Kontostände je Monat, Werte in der Tabelle darunter">
         <ResponsiveContainer>
-          <BarChart data={plans} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <LineChart data={plans} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="var(--borderColor-muted)" vertical={false} />
             <XAxis
               dataKey="month"
@@ -53,6 +52,7 @@ function ForecastChart({ plans }: { plans: MonthPlan[] }) {
               axisLine={{ stroke: 'var(--borderColor-default)' }}
               tick={{ fill: 'var(--fgColor-muted)', fontSize: 12 }}
               tickFormatter={formatMonthShort}
+              padding={{ left: 16, right: 16 }}
             />
             <YAxis
               width={68}
@@ -61,28 +61,27 @@ function ForecastChart({ plans }: { plans: MonthPlan[] }) {
               tick={{ fill: 'var(--fgColor-muted)', fontSize: 12 }}
               tickFormatter={(value: number) => formatEuro(value, { cents: false })}
             />
-            <Tooltip content={<ForecastTooltip />} cursor={{ fill: 'var(--bgColor-neutral-muted)' }} />
-            <BarStack radius={[4, 4, 0, 0]}>
-              {ACCOUNTS.map((a) => (
-                <Bar
-                  key={a.key}
-                  dataKey={(plan: MonthPlan) => plan.target[a.key]}
-                  name={a.label}
-                  fill={a.color}
-                  stroke="var(--bgColor-default)"
-                  strokeWidth={2}
-                  maxBarSize={24}
-                  isAnimationActive={false}
-                />
-              ))}
-            </BarStack>
-          </BarChart>
+            <Tooltip content={<ForecastTooltip />} cursor={{ stroke: 'var(--borderColor-emphasis)' }} />
+            {ACCOUNTS.map((a) => (
+              <Line
+                key={a.key}
+                type="linear"
+                dataKey={(plan: MonthPlan) => plan.target[a.key]}
+                name={a.label}
+                stroke={a.color}
+                strokeWidth={2}
+                dot={{ r: 4, fill: a.color, stroke: 'var(--bgColor-default)', strokeWidth: 2 }}
+                activeDot={{ r: 5, fill: a.color, stroke: 'var(--bgColor-default)', strokeWidth: 2 }}
+                isAnimationActive={false}
+              />
+            ))}
+          </LineChart>
         </ResponsiveContainer>
       </div>
       <div className="legend" aria-hidden>
         {ACCOUNTS.map((a) => (
           <span key={a.key}>
-            <span className="swatch" style={{ background: a.color }} /> {a.label}
+            <span className="legend__line" style={{ background: a.color }} /> {a.label}
           </span>
         ))}
       </div>

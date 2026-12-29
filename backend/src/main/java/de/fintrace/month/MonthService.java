@@ -59,6 +59,11 @@ public class MonthService {
 
     /** @param end Stände am Monatsende, {@code null} wenn der Anfang unbekannt ist */
     private record Projection(MonthPlan plan, Balances end) {
+        /** Zum Ausgeben eingeplant: Main und die Rückstellungen, die im Monat bezahlt werden. */
+        BigDecimal planned() {
+            return end == null ? null : plan.target().main().add(plan.target().reserves()).subtract(end.reserves());
+        }
+
         boolean sinceMeasured() {
             return plan.source() == StartSource.MEASURED || plan.source() == StartSource.MEASURED_DISTRIBUTED;
         }
@@ -95,17 +100,6 @@ public class MonthService {
                 Charge::amount);
         BigDecimal mainTarget = charges.add(fixed).add(spending);
 
-        // ---- Rückstellungen
-        YearMonth current = YearMonth.now(ZONE);
-        List<ReserveMonth> reserveMonths = reserves.stream()
-                .map(r -> new ReserveMonth(r.id, r.contributionIn(month)))
-                .toList();
-        BigDecimal reservesPlanned = sum(reserveMonths, ReserveMonth::contribution);
-        List<Reserve> fixedReserves = reserves.stream().filter(r -> r.monthly).toList();
-        List<Reserve> dueReserves = reserves.stream().filter(r -> !r.monthly).toList();
-        BigDecimal dueNeeded = sum(dueReserves, r -> r.neededIn(month, current));
-        BigDecimal payout = dueNeeded.subtract(sum(dueReserves, r -> r.balanceAtEndOf(month, current)));
-
         // ---- Ausgangslage
         MonthBalance measured = MonthBalance.find("month", month.atDay(1)).firstResult();
         StartSource source;
@@ -122,32 +116,33 @@ public class MonthService {
             start = new Balances(income, zero, zero, zero);
         }
 
+        // ---- Rückstellungen: genau so viel, wie für alle Posten gebraucht wird
+        YearMonth current = YearMonth.now(ZONE);
+        List<ReserveMonth> reserveMonths = reserves.stream()
+                .map(r -> new ReserveMonth(r.id, r.neededIn(month, current, measured != null)))
+                .toList();
+        BigDecimal reservesTarget = sum(reserveMonths, ReserveMonth::needed);
+        BigDecimal reservesEnd = sum(reserves, r -> r.balanceAtEndOf(month, current));
+
         // ---- Verteilen: erst Rückstellungen, Depot und Main, der Rest geht aufs Sparkonto
-        // Ist das Gehalt schon verteilt, sind Anlage und feste Rücklagen erledigt und nur Lücken werden gefüllt.
+        // Ist das Gehalt schon verteilt, ist auch die Anlage schon überwiesen.
         boolean distributed = source == StartSource.MEASURED_DISTRIBUTED;
-        BigDecimal toFixed = distributed ? zero : sum(fixedReserves, r -> r.contributionIn(month));
-        // Was feste Rücklagen angesammelt haben, zählt nicht für Posten mit Fälligkeit.
-        YearMonth accumulated = distributed ? month : month.minusMonths(1);
-        BigDecimal availableForDue = start.reserves()
-                .subtract(sum(fixedReserves, r -> r.accumulatedUntil(accumulated))).max(zero);
-        BigDecimal toReserves = toFixed.add(dueNeeded.subtract(availableForDue).max(zero));
         BigDecimal toDepot = distributed ? zero : investment;
-        BigDecimal savings = start.savings().add(start.main()).subtract(mainTarget).subtract(toReserves)
-                .subtract(toDepot);
+        BigDecimal savings = withoutDepot(start).subtract(mainTarget).subtract(reservesTarget).subtract(toDepot);
         BigDecimal shortfall = savings.negate().max(zero);
-        Balances target = new Balances(mainTarget, start.reserves().add(toReserves), savings.max(zero),
+        Balances target = new Balances(mainTarget, reservesTarget, savings.max(zero),
                 start.depot().add(toDepot));
 
         // Bei verteiltem Gehalt ist die Anlage schon im Depot und fehlt deshalb auf den anderen Konten.
         BigDecimal toDepotBefore = distributed ? investment : zero;
         MonthPlan plan = new MonthPlan(month, amounts != null && !amounts.onward, income, investment,
-                spending, reservesPlanned, previous == null ? null : previous.plan().target().main(),
+                spending, previous == null ? null : previous.planned(),
                 measured == null || previous == null || !previous.sinceMeasured() ? null
                         : spent(previous.plan().target(), start, income, toDepotBefore), charges, fixed, source, start, target,
                 shortfall, reserveMonths);
         // Am Monatsende ist alles ausgegeben, was für den Monat auf Main lag.
         Balances end = source == StartSource.UNKNOWN ? null
-                : new Balances(shortfall.negate(), target.reserves().subtract(payout), target.savings(),
+                : new Balances(shortfall.negate(), reservesEnd, target.savings(),
                         target.depot());
         return new Projection(plan, end);
     }
@@ -252,6 +247,7 @@ public class MonthService {
         r.name = request.name().trim();
         r.amount = Money.of(request.amount());
         r.monthly = monthly;
+        r.debited = monthly && Boolean.TRUE.equals(request.debited());
         r.alreadySaved = Money.of(monthly ? BigDecimal.ZERO : request.alreadySaved());
         r.startMonth = start;
         r.dueMonth = due;

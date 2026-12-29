@@ -129,9 +129,15 @@ function Targets({ plan, onStocktake }: { plan: MonthPlan; onStocktake: () => vo
   const measured = source === 'MEASURED' || source === 'MEASURED_DISTRIBUTED'
   const now = (balance: number) => measured && <div>Jetzt {formatEuro(balance)}</div>
 
+  const undistributed = source === 'MEASURED'
   const mainChange = cents(target.main - start.main)
-  const savingsChange = cents(target.savings - start.savings)
-  const fromMain = (change: number) => (change > 0 ? <strong>{formatEuro(change)} von Main hierher</strong> : <Fits />)
+
+  /** Main und Rückstellungen haben einen Bedarf, da gibt es zu viel und zu wenig. */
+  const needed = (change: number, surplus = 'zu viel') =>
+    change === 0 ? <Fits /> : <strong>{change < 0 ? `${formatEuro(-change)} ${surplus}` : `${formatEuro(change)} zu wenig`}</strong>
+  /** Depot und Sparkonto bekommen, was geplant ist oder übrig bleibt. */
+  const growing = (change: number) =>
+    change === 0 ? <Fits /> : <strong>{change < 0 ? `${formatEuro(-change)} entnehmen` : `${formatEuro(change)} dazu`}</strong>
 
   return (
     <>
@@ -149,7 +155,7 @@ function Targets({ plan, onStocktake }: { plan: MonthPlan; onStocktake: () => vo
             known && (
               <>
                 {now(start.main)}
-                {mainChange < 0 ? <strong>{formatEuro(-mainChange)} zu viel, verteilen</strong> : mainChange > 0 ? <strong>{formatEuro(mainChange)} fehlen</strong> : <Fits />}
+                {needed(mainChange, undistributed ? 'verteilen' : 'zu viel')}
               </>
             )
           }
@@ -161,7 +167,7 @@ function Targets({ plan, onStocktake }: { plan: MonthPlan; onStocktake: () => vo
             known && (
               <>
                 {now(start.reserves)}
-                {fromMain(cents(target.reserves - start.reserves))}
+                {needed(cents(target.reserves - start.reserves))}
               </>
             )
           }
@@ -173,7 +179,7 @@ function Targets({ plan, onStocktake }: { plan: MonthPlan; onStocktake: () => vo
             known && (
               <>
                 {now(start.savings)}
-                {savingsChange < 0 ? <strong>{formatEuro(-savingsChange)} auf Main holen</strong> : fromMain(savingsChange)}
+                {growing(cents(target.savings - start.savings))}
               </>
             )
           }
@@ -185,7 +191,7 @@ function Targets({ plan, onStocktake }: { plan: MonthPlan; onStocktake: () => vo
             known && (
               <>
                 {now(start.depot)}
-                {fromMain(cents(target.depot - start.depot))}
+                {growing(cents(target.depot - start.depot))}
               </>
             )
           }
@@ -194,7 +200,7 @@ function Targets({ plan, onStocktake }: { plan: MonthPlan; onStocktake: () => vo
       {plan.spentBefore !== null && (
         <p>
           Im {formatMonth(addMonths(plan.month, -1))} ausgegeben: <strong>{formatEuro(plan.spentBefore)}</strong>
-          {plan.mainPlannedBefore !== null && <span className="muted"> (für Main geplant: {formatEuro(plan.mainPlannedBefore)})</span>}
+          {plan.plannedBefore !== null && <span className="muted"> (geplant: {formatEuro(plan.plannedBefore)})</span>}
         </p>
       )}
       {plan.shortfall > 0 && (
@@ -249,9 +255,9 @@ interface ReserveBoxProps {
 }
 
 function ReserveBox({ plan, reserves, onAdd, onEdit, onDelete, onPaid }: ReserveBoxProps) {
-  const rates = new Map(plan.reserveMonths.map((r) => [r.id, r.contribution]))
-  // Erledigtes verschwindet nach dem Monat der Zahlung, Überfälliges bleibt stehen.
-  const visible = reserves.filter((r) => r.paidOn === null || r.paidOn.slice(0, 7) >= plan.month)
+  const needed = new Map(plan.reserveMonths.map((r) => [r.id, r.needed]))
+  // Was vor diesem Monat bezahlt oder fällig war und kein Geld mehr braucht, verschwindet.
+  const visible = reserves.filter((r) => needed.get(r.id) || (r.paidOn?.slice(0, 7) ?? r.dueMonth ?? plan.month) >= plan.month)
 
   return (
     <Box
@@ -271,18 +277,21 @@ function ReserveBox({ plan, reserves, onAdd, onEdit, onDelete, onPaid }: Reserve
           <span className="grow">
             {r.name} {isOverdue(r) && <Label variant="danger">überfällig</Label>}
             <div className="muted small">
-              {r.dueMonth === null
-                ? 'jeden Monat fest'
-                : `${formatEuro(r.amount)}, fällig ${r.dueDate ? formatDay(r.dueDate) : formatMonth(r.dueMonth)}`}
+              {describe(r)}
             </div>
           </span>
-          <span className="num">{formatEuro(rates.get(r.id) ?? 0)}</span>
+          <span className="num">{formatEuro(needed.get(r.id) ?? 0)}</span>
           <RowActions name={r.name} onEdit={() => onEdit(r)} onDelete={() => onDelete(r)} />
         </div>
       ))}
-      {visible.length > 0 && <SumRow label="Pro Monat zurücklegen" value={plan.reservesPlanned} total />}
+      {visible.length > 0 && <SumRow label="Soll auf Rückstellungen" value={plan.target.reserves} total />}
     </Box>
   )
+}
+
+function describe(r: Reserve): string {
+  if (r.dueMonth === null) return r.debited ? 'wird jeden Monat abgebucht' : `${formatEuro(r.amount)} pro Monat, sammelt sich an`
+  return `${formatEuro(r.amount)}, fällig ${r.dueDate ? formatDay(r.dueDate) : formatMonth(r.dueMonth)}`
 }
 
 function isOverdue(r: Reserve): boolean {

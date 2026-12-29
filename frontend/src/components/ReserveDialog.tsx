@@ -1,4 +1,4 @@
-import { Banner, Dialog, FormControl, SegmentedControl, Stack, TextInput } from '@primer/react'
+import { Banner, Checkbox, Dialog, FormControl, SegmentedControl, Stack, TextInput } from '@primer/react'
 import { useState } from 'react'
 import { describeError } from '../api/client'
 import { createReserve, updateReserve, type Reserve } from '../api/months'
@@ -18,6 +18,7 @@ interface ReserveDialogProps {
 function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogProps) {
   const start = reserve?.startMonth ?? startMonth
   const [monthly, setMonthly] = useState(reserve?.monthly ?? false)
+  const [debited, setDebited] = useState(reserve?.debited ?? true)
   const [name, setName] = useState(reserve?.name ?? '')
   const [amount, setAmount] = useState(reserve?.amount ?? 0)
   const [alreadySaved, setAlreadySaved] = useState(reserve?.alreadySaved ?? 0)
@@ -40,6 +41,7 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
       alreadySaved: monthly ? 0 : alreadySaved,
       startMonth: start,
       monthly,
+      debited: monthly && debited,
       dueMonth: monthly ? null : due.month,
       dueDate: monthly ? null : due.date,
       paidOn: reserve?.paidOn ?? null,
@@ -75,13 +77,20 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
         </SegmentedControl>
         <FormControl required>
           <FormControl.Label>Name</FormControl.Label>
-          <TextInput block autoFocus value={name} placeholder={monthly ? 'z. B. Notgroschen' : 'z. B. Kfz-Versicherung'} onChange={(e) => setName(e.target.value)} />
+          <TextInput block autoFocus value={name} placeholder={monthly ? 'z. B. Krankenversicherung' : 'z. B. Kfz-Versicherung'} onChange={(e) => setName(e.target.value)} />
         </FormControl>
         <FormControl required>
           <FormControl.Label>{monthly ? 'Betrag pro Monat' : 'Betrag'}</FormControl.Label>
           <MoneyInput ariaLabel={monthly ? 'Betrag pro Monat' : 'Betrag'} value={amount} onChange={setAmount} step={0.01} />
           {Number.isNaN(amount) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
         </FormControl>
+        {monthly && (
+          <FormControl>
+            <Checkbox checked={debited} onChange={(e) => setDebited(e.target.checked)} />
+            <FormControl.Label>Wird jeden Monat abgebucht</FormControl.Label>
+            <FormControl.Caption>Ohne Haken sammelt sich der Betrag Monat für Monat an.</FormControl.Caption>
+          </FormControl>
+        )}
         {!monthly && (
           <>
             <MonthDateFields label="Fällig im" from={start} month={due.month} date={due.date} onChange={(month, date) => setDue({ month, date })} />

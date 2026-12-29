@@ -90,14 +90,15 @@ Leitfrage: **Wie viel soll am Monatsanfang auf welchem Konto sein?** Vier Konten
 Ablauf: Am Monatsende kommt das Gehalt. Kontostände eintragen, dazu der Haken, ob das Gehalt schon verteilt ist.
 Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit Haken nur nötige Korrekturen.
 
-- **Main** = Abos + Ausgaben aus dem Monatsbudget (ohne Spar-Kategorien) + Geld zum freien Ausgeben.
-- **Rückstellungen** = Stand + feste Rücklagen + was für Posten mit Fälligkeit noch fehlt. Eine feste Rücklage ist jeden
-  Monat derselbe Betrag. Ein Posten wird gleichmäßig bis einschließlich Fälligkeitsmonat angespart.
+- **Main** = Abos + Ausgaben aus dem Monatsbudget (ohne Spar-Kategorien) + Geld zum freien Ausgeben (Einkäufe usw.)
+- **Rückstellungen** = genau die Summe, die alle Posten am Monatsanfang brauchen. Ein Posten mit Fälligkeit wird
+  gleichmäßig bis einschließlich Fälligkeitsmonat angespart. Eine feste Rücklage wird entweder jeden Monat abgebucht
+  oder sammelt sich an. Liegt mehr auf dem Konto, geht der Überschuss aufs Sparkonto.
 - **Depot** = Stand + monatliche Anlage. **Sparkonto** = alles, was die anderen Konten nicht brauchen.
 - **Gehalt, Anlage, Geld zum Ausgeben** gelten ab einem Monat oder nur für einen. Ohne Eingabe: Einnahmen aus dem
   Monatsbudget, 500 € Anlage, 0 € zum Ausgeben.
 - **Ausgegeben** wird nicht einzeln erfasst, sondern ergibt sich aus zwei aufeinanderfolgenden Bestandsaufnahmen (ohne Depot).
-- **Prognose**: erwartete Kontostände der nächsten sechs Monate als Säulen und Tabelle, ab der letzten Bestandsaufnahme
+- **Prognose**: erwartete Kontostände der nächsten sechs Monate als Liniendiagramm und Tabelle, ab der letzten Bestandsaufnahme
   (höchstens 60 Monate).
 - Abos zählen in dem Monat, in dem sie laut Startdatum abgebucht werden, ohne Startdatum mit dem Monatsdurchschnitt.
 
@@ -134,7 +135,7 @@ budget_item     (id, name, amount, type, category_id → budget_category, note)
 subscription    (id, name, amount, billing_cycle, category, start_date, active, note)
 month_amounts   (id, month, onward, income, investment, spending)
 month_balance   (id, month, main, reserves, savings, depot, distributed)
-reserve         (id, name, amount, monthly, already_saved, start_month, due_month, due_date, paid_on)
+reserve         (id, name, amount, monthly, debited, already_saved, start_month, due_month, due_date, paid_on)
 investment_plan (id, name, initial_capital, inflation_rate, allocations JSONB, phases JSONB, created_at, updated_at)
 ```
 

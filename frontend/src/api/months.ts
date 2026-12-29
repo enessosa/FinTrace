@@ -9,6 +9,8 @@ export interface Reserve {
   startMonth: string
   /** feste Rücklage: amount geht jeden Monat aufs Konto, ohne Fälligkeit */
   monthly: boolean
+  /** feste Rücklage: wird jeden Monat abgebucht, sonst sammelt sie sich an */
+  debited: boolean
   dueMonth: string | null
   dueDate: string | null
   paidOn: string | null
@@ -33,9 +35,8 @@ export interface MonthPlan {
   income: number
   investment: number
   spending: number
-  reservesPlanned: number
-  /** im Vormonat auf Main eingeplant bzw. laut Bestandsaufnahmen ausgegeben */
-  mainPlannedBefore: number | null
+  /** im Vormonat eingeplant bzw. laut Bestandsaufnahmen ausgegeben */
+  plannedBefore: number | null
   spentBefore: number | null
   subscriptionsTotal: number
   fixedTotal: number
@@ -45,7 +46,7 @@ export interface MonthPlan {
   /** Soll am Monatsanfang; bei UNKNOWN sind Sparkonto und Depot nur die Beträge, die dazukommen */
   target: Balances
   shortfall: number
-  reserveMonths: { id: number; contribution: number }[]
+  reserveMonths: { id: number; needed: number }[]
 }
 
 export interface MonthAmountsInput {
