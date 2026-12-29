@@ -1,58 +1,77 @@
-import { CreditCardIcon, GraphIcon, ListUnorderedIcon } from '@primer/octicons-react'
-import { Label } from '@primer/react'
-import { useEffect, useState } from 'react'
+import { AlertIcon, CheckCircleIcon, ChevronRightIcon } from '@primer/octicons-react'
 import { Link } from 'react-router'
+import { fetchBalanceSheet } from '../api/assets'
 import { fetchBudgetSummary } from '../api/budget'
-import { fetchPlans, fetchPlanSimulation, type SimulationResult } from '../api/investment'
+import { fetchMonthPlans, fetchReserves, totalWealth, type MonthPlan } from '../api/months'
 import { fetchSubscriptionSummary } from '../api/subscriptions'
 import Box from '../components/Box'
 import CategoryBars from '../components/CategoryBars'
 import ErrorBanner from '../components/ErrorBanner'
+import ForecastChart from '../components/ForecastChart'
 import PageHead from '../components/PageHead'
 import StatCard from '../components/StatCard'
 import { formatEuro, formatPercent } from '../lib/format'
+import { formatMonth, planningMonth } from '../lib/month'
+import { buildTodos, type Todo } from '../lib/todos'
 import { useApi } from '../lib/useApi'
 
+/** Ein Jahr, Anfang und Ende mitgezählt. */
+const fetchYear = () => fetchMonthPlans(planningMonth(), 13)
+
 function OverviewPage() {
+  const sheet = useApi(fetchBalanceSheet)
+  const plans = useApi(fetchYear)
+  const reserves = useApi(fetchReserves)
   const budget = useApi(fetchBudgetSummary)
   const subs = useApi(fetchSubscriptionSummary)
-  const plans = useApi(fetchPlans)
-  const [results, setResults] = useState<Record<number, SimulationResult>>({})
 
-  useEffect(() => {
-    if (!plans.data) return
-    let active = true
-    Promise.all(plans.data.map((p) => fetchPlanSimulation(p.id).then((r) => [p.id, r] as const))).then(
-      (entries) => active && setResults(Object.fromEntries(entries)),
-      () => undefined,
-    )
-    return () => {
-      active = false
-    }
-  }, [plans.data])
-
+  const s = sheet.data
   const b = budget.data
-  const s = subs.data
+  const plan = plans.data?.[0]
+  const forecast = (plans.data ?? []).filter((p) => p.source !== 'UNKNOWN')
+  const inOneYear = forecast.at(-1)
+  const todos = plan && reserves.data && s ? buildTodos(plan, reserves.data, s.items) : undefined
 
   return (
     <>
-      <PageHead title="Übersicht" description="Dein Finanzplan auf einen Blick." />
-      <ErrorBanner error={budget.error ?? subs.error ?? plans.error} />
+      <PageHead title="Übersicht" description="Was ansteht und wo du stehst." />
+      <ErrorBanner error={sheet.error ?? plans.error ?? reserves.error ?? budget.error ?? subs.error} />
 
       <div className="grid grid--stats">
-        <StatCard label="Einnahmen / Monat" value={b ? formatEuro(b.totalIncome) : '–'} />
-        <StatCard label="Geplante Ausgaben / Monat" value={b ? formatEuro(b.totalExpenses) : '–'} />
+        <StatCard
+          label="Reinvermögen"
+          value={s ? formatEuro(s.netWorth) : '–'}
+          hint={<Link to="/werte">Zur Bilanz</Link>}
+          tone={s && s.netWorth < 0 ? 'danger' : 'default'}
+        />
+        <StatCard label="Konten und Depot in 1 Jahr" value={inOneYear ? formatEuro(totalWealth(inOneYear), { cents: false }) : '–'} hint="erwartet, ohne Garantie" />
         <StatCard
           label="Noch frei / Monat"
           value={b ? formatEuro(b.remaining) : '–'}
           tone={b && b.remaining < 0 ? 'danger' : 'success'}
+          hint={b && (b.remaining < 0 ? 'Du planst mehr aus, als reinkommt' : 'kann aufs Sparkonto')}
         />
-        <StatCard label="Abos / Jahr" value={s ? formatEuro(s.yearlyTotal) : '–'} hint={s ? `${s.activeCount} aktive Abos` : undefined} />
+        <StatCard
+          label="Abos / Monat"
+          value={subs.data ? formatEuro(subs.data.monthlyTotal) : '–'}
+          hint={subs.data && <Link to="/abos">{subs.data.activeCount === 1 ? '1 aktives Abo' : `${subs.data.activeCount} aktive Abos`}</Link>}
+        />
       </div>
 
       <div className="grid grid--two">
-        <Link to="/budget" className="link-card">
-          <Box title={<><ListUnorderedIcon /> Monatsbudget</>} padded>
+        <div>
+          <Box title="Zu tun">{todos && <TodoList todos={todos} />}</Box>
+          <Box title="Prognose für 1 Jahr" padded>
+            {forecast.length > 0 ? (
+              <ForecastChart plans={forecast} />
+            ) : (
+              plans.data && <Link to="/monat">Trag deine Kontostände ein, dann siehst du hier die Entwicklung.</Link>
+            )}
+          </Box>
+        </div>
+        <div>
+          {plan && <Accounts plan={plan} />}
+          <Box title="Monatsbudget" padded>
             {b && b.totalExpenses > 0 ? (
               <>
                 <CategoryBars
@@ -61,71 +80,67 @@ function OverviewPage() {
                     .map((c) => ({ key: c.name, label: c.name, value: c.amount, color: c.color, share: c.share }))}
                 />
                 <p className="small muted" style={{ marginBottom: 0 }}>
-                  Sparquote {formatPercent(b.savingsRate)} · {formatPercent(b.plannedShare)} der Einnahmen verplant
+                  {formatPercent(b.plannedShare)} der Einnahmen verplant · <Link to="/budget">Budget ändern</Link>
                 </p>
               </>
             ) : (
-              <span className="muted">Noch kein Budget geplant →</span>
+              b && <Link to="/budget">Noch kein Budget geplant</Link>
             )}
           </Box>
-        </Link>
-
-        <div>
-          <Link to="/sparplan" className="link-card">
-            <Box title={<><GraphIcon /> Sparpläne</>}>
-              {(plans.data ?? []).length === 0 ? (
-                <div className="box__empty">Noch kein Sparplan gespeichert →</div>
-              ) : (
-                plans.data!.map((p) => {
-                  const r = results[p.id]
-                  return (
-                    <div className="box__row" key={p.id}>
-                      <span className="grow">
-                        <strong>{p.name}</strong>
-                        <div className="small muted">
-                          {p.phases.map((ph) => `${formatEuro(ph.monthlyAmount, { cents: false })} × ${ph.years} J.`).join(' → ')}
-                        </div>
-                      </span>
-                      {r && (
-                        <span className="num" style={{ textAlign: 'right' }}>
-                          {formatEuro(r.finalExpected, { cents: false })}
-                          <div className="small muted">nach {r.totalYears} Jahren</div>
-                        </span>
-                      )}
-                    </div>
-                  )
-                })
-              )}
-            </Box>
-          </Link>
-          <Link to="/abos" className="link-card">
-            <Box title={<><CreditCardIcon /> Abos</>}>
-              {s && s.activeCount > 0 ? (
-                <>
-                  <div className="box__row">
-                    <span className="grow">Pro Monat</span>
-                    <strong className="num">{formatEuro(s.monthlyTotal)}</strong>
-                  </div>
-                  <div className="box__row">
-                    <span className="grow">Pro Jahr</span>
-                    <strong className="num">{formatEuro(s.yearlyTotal)}</strong>
-                  </div>
-                  {s.mostExpensive && (
-                    <div className="box__row">
-                      <span className="grow">
-                        Teuerstes: {s.mostExpensive.name} <Label variant="secondary">{formatEuro(s.mostExpensive.yearlyCost)}/Jahr</Label>
-                      </span>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="box__empty">Noch keine Abos erfasst →</div>
-              )}
-            </Box>
-          </Link>
         </div>
       </div>
     </>
+  )
+}
+
+function TodoList({ todos }: { todos: Todo[] }) {
+  if (todos.length === 0) {
+    return (
+      <div className="box__row">
+        <CheckCircleIcon className="text-success" />
+        <span className="grow">Alles erledigt.</span>
+      </div>
+    )
+  }
+  return todos.map((t, i) => (
+    <div className="box__row" key={`${i}-${t.title}`}>
+      {t.urgent && <AlertIcon className="text-danger" aria-label="Dringend" />}
+      <span className="grow">
+        <Link to={t.to}>{t.title}</Link>
+        <div className="small muted">{t.detail}</div>
+      </span>
+      <ChevronRightIcon className="muted" />
+    </div>
+  ))
+}
+
+/** Soll-Stände wie im Monatsplan. */
+function Accounts({ plan }: { plan: MonthPlan }) {
+  const { target } = plan
+  if (plan.source === 'UNKNOWN') {
+    return (
+      <Box title="Konten">
+        <div className="box__empty">
+          Noch keine Kontostände, trag sie im <Link to="/monat">Monatsplan</Link> ein.
+        </div>
+      </Box>
+    )
+  }
+  const rows = [
+    ['Main', target.main],
+    ['Rückstellungen', target.reserves],
+    ['Sparkonto', target.savings],
+    ['Depot', target.depot],
+  ] as const
+  return (
+    <Box title={`So viel soll Anfang ${formatMonth(plan.month)} drauf sein`}>
+      {rows.map(([label, value]) => (
+        <div className="box__row" key={label}>
+          <span className="grow">{label}</span>
+          <span className="num">{formatEuro(value)}</span>
+        </div>
+      ))}
+    </Box>
   )
 }
 

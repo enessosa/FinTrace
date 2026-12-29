@@ -15,7 +15,7 @@ ETF-Sparpläne simulieren und Abos im Blick behalten. FinTrace ist ein **Planung
 
 | # | Sicht | Zweck |
 |---|-------|-------|
-| 1 | **Übersicht** | Dashboard: Einnahmen, geplante Ausgaben, frei verfügbarer Rest, Abo-Kosten, Sparplan-Prognose auf einen Blick |
+| 1 | **Übersicht** | Was ansteht (Umbuchungen, fällige Rückstellungen, fehlende Kontostände, alte Marktpreise), Reinvermögen, Soll je Konto, Prognose für 1 Jahr, Monatsbudget |
 | 2 | **Monatsbudget** | Einnahmen und geplante Ausgaben je Kategorie eintragen; Visualisierung als Donut- und Balkendiagramm |
 | 3 | **Sparplan** | ETFs aus einer Liste bekannter ETFs auswählen und gewichten, monatliche Raten in **Phasen** planen (z. B. 10 Jahre 500 €, dann 10 Jahre 1.000 €) und die Entwicklung simulieren |
 | 4 | **Monatsplan** | Soll-Stand je Konto am Monatsanfang, Rückstellungen, Prognose (Main, Rückstellungen, Sparkonto, Depot) |

@@ -10,11 +10,9 @@ import Loading from '../components/Loading'
 import PageHead from '../components/PageHead'
 import StatCard from '../components/StatCard'
 import { formatEuro, formatPercent } from '../lib/format'
-import { addMonths, currentMonth, formatDay, formatMonth } from '../lib/month'
+import { formatDay, formatMonth } from '../lib/month'
+import { isStale } from '../lib/todos'
 import { useApi } from '../lib/useApi'
-
-/** Danach gilt ein Marktpreis als veraltet. */
-const STALE_MONTHS = 6
 
 const SECTIONS: { kind: AssetKind; title: string; add: string; empty: string }[] = [
   { kind: 'SELLABLE', title: 'Verkauf möglich', add: 'Sachwert', empty: 'Was könntest du verkaufen?' },
@@ -170,7 +168,6 @@ interface AssetBoxProps {
 }
 
 function AssetBox({ title, add, empty, items, onAdd, onEdit, onDelete }: AssetBoxProps) {
-  const staleBefore = addMonths(currentMonth(), -STALE_MONTHS)
   return (
     <Box
       title={title}
@@ -184,7 +181,7 @@ function AssetBox({ title, add, empty, items, onAdd, onEdit, onDelete }: AssetBo
       {items.map((a) => (
         <div className="box__row" key={a.id}>
           <span className="grow">
-            {a.name} {a.valuedOn.slice(0, 7) < staleBefore && <Label variant="attention">Wert prüfen</Label>}
+            {a.name} {isStale(a) && <Label variant="attention">Wert prüfen</Label>}
             <div className="muted small">
               {a.purchasePrice !== null && <>Gekauft für {formatEuro(a.purchasePrice)} · <Change items={[a]} /> · </>}
               Stand {formatDay(a.valuedOn)}

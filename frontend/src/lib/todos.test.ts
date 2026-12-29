@@ -1,0 +1,55 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Asset } from '../api/assets'
+import type { MonthPlan, Reserve } from '../api/months'
+import { buildTodos } from './todos'
+
+const plan: MonthPlan = {
+  month: '2027-01', amountsOnce: false, income: 1121, investment: 500, spending: 200, plannedBefore: null, spentBefore: null,
+  subscriptionsTotal: 40, source: 'MEASURED_DISTRIBUTED', depotValue: null, shortfall: 0, reserveMonths: [],
+  start: { main: 266, reserves: 306, savings: 400, depot: 5500 },
+  target: { main: 240, reserves: 306, savings: 426, depot: 5500 },
+}
+const reserve: Reserve = {
+  id: 1, name: 'Ticket', amount: 50, alreadySaved: 50, startMonth: '2026-12', monthly: false, debited: false,
+  dueMonth: '2027-01', dueDate: '2027-01-05', paidOn: null,
+}
+const asset: Asset = { id: 1, name: 'Laptop', kind: 'KEEP', purchasePrice: null, marketValue: 900, valuedOn: '2026-12-01', note: null }
+
+const titles = (...args: Parameters<typeof buildTodos>) => buildTodos(...args).map((t) => t.title)
+
+describe('buildTodos', () => {
+  beforeEach(() => vi.useFakeTimers({ now: new Date(2026, 11, 29) }))
+  afterEach(() => vi.useRealTimers())
+
+  it('lists transfers without accounts that fit', () => {
+    const [todo] = buildTodos(plan, [], [])
+    expect(todo.title).toBe('Geld umbuchen')
+    expect(todo.detail.replaceAll('\u00a0', ' ')).toBe('Main −26,00 € · Sparkonto +26,00 €')
+    expect(buildTodos({ ...plan, start: plan.target }, [], [])).toEqual([])
+  })
+
+  it('asks for balances when the month has none', () => {
+    expect(titles({ ...plan, source: 'PROJECTED' }, [], [])).toEqual(['Kontostände eintragen'])
+  })
+
+  it('shows reserves that are due soon or overdue, but not paid or later ones', () => {
+    const fits = { ...plan, start: plan.target }
+    const todos = buildTodos(
+      fits,
+      [
+        reserve,
+        { ...reserve, name: 'Alt', dueMonth: '2026-12', dueDate: '2026-12-20' },
+        { ...reserve, name: 'Bezahlt', paidOn: '2026-12-28' },
+        { ...reserve, name: 'Später', dueDate: '2027-01-20' },
+        { ...reserve, name: 'Fest', monthly: true, dueMonth: null, dueDate: null },
+      ],
+      [],
+    )
+    expect(todos.map((t) => [t.title.split(':')[0], t.urgent])).toEqual([['Ticket', false], ['Alt', true]])
+  })
+
+  it('collects outdated market prices', () => {
+    const todos = buildTodos({ ...plan, start: plan.target }, [], [asset, { ...asset, name: 'Monitor', valuedOn: '2026-03-01' }])
+    expect(todos).toEqual([{ title: 'Marktpreise prüfen', detail: 'Monitor', to: '/werte' }])
+  })
+})

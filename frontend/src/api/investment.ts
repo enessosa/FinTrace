@@ -63,7 +63,6 @@ export const fetchPlans = () => get<InvestmentPlan[]>('/investment-plans')
 export const createPlan = (draft: PlanDraft) => post<InvestmentPlan>('/investment-plans', draft)
 export const updatePlan = (id: number, draft: PlanDraft) => put<InvestmentPlan>(`/investment-plans/${id}`, draft)
 export const deletePlan = (id: number) => del(`/investment-plans/${id}`)
-export const fetchPlanSimulation = (id: number) => get<SimulationResult>(`/investment-plans/${id}/simulation`)
 
 export function simulate(draft: PlanDraft, signal?: AbortSignal) {
   return post<SimulationResult>('/simulations', {

@@ -22,7 +22,8 @@ import ReserveDialog from '../components/ReserveDialog'
 import StatCard from '../components/StatCard'
 import StocktakeDialog from '../components/StocktakeDialog'
 import { formatEuro } from '../lib/format'
-import { addMonths, currentMonth, formatDay, formatMonth, planningMonth, today } from '../lib/month'
+import { addMonths, formatDay, formatMonth, planningMonth, today } from '../lib/month'
+import { isOverdue } from '../lib/todos'
 import { useApi } from '../lib/useApi'
 
 /** Ab einem Jahr zählt der Endmonat mit: „1 Jahr“ reicht von Januar bis Januar. */
@@ -316,11 +317,6 @@ function ReserveBox({ plan, reserves, onAdd, onEdit, onDelete, onPaid }: Reserve
 function describe(r: Reserve): string {
   if (r.dueMonth === null) return r.debited ? 'wird jeden Monat abgebucht' : `${formatEuro(r.amount)} pro Monat, sammelt sich an`
   return `${formatEuro(r.amount)}, fällig ${r.dueDate ? formatDay(r.dueDate) : formatMonth(r.dueMonth)}`
-}
-
-function isOverdue(r: Reserve): boolean {
-  if (r.paidOn !== null || r.dueMonth === null) return false
-  return r.dueDate ? r.dueDate < today() : r.dueMonth < currentMonth()
 }
 
 function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
