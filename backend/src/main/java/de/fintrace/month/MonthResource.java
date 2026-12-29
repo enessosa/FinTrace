@@ -3,8 +3,6 @@ package de.fintrace.month;
 import de.fintrace.common.ApiException;
 import de.fintrace.month.MonthDtos.AmountsRequest;
 import de.fintrace.month.MonthDtos.BalanceRequest;
-import de.fintrace.month.MonthDtos.EntryRequest;
-import de.fintrace.month.MonthDtos.EntryResponse;
 import de.fintrace.month.MonthDtos.MonthPlan;
 import de.fintrace.month.MonthDtos.ReserveRequest;
 import de.fintrace.month.MonthDtos.ReserveResponse;
@@ -60,25 +58,6 @@ public class MonthResource {
     @Path("/months/{month}/balance")
     public void deleteBalance(@PathParam("month") String month) {
         service.deleteBalance(parse(month));
-    }
-
-    @POST
-    @Path("/month-entries")
-    public Response createEntry(@Valid EntryRequest request) {
-        EntryResponse created = service.createEntry(request);
-        return Response.created(URI.create("/api/month-entries/" + created.id())).entity(created).build();
-    }
-
-    @PUT
-    @Path("/month-entries/{id}")
-    public EntryResponse updateEntry(@PathParam("id") long id, @Valid EntryRequest request) {
-        return service.updateEntry(id, request);
-    }
-
-    @DELETE
-    @Path("/month-entries/{id}")
-    public void deleteEntry(@PathParam("id") long id) {
-        service.deleteEntry(id);
     }
 
     @GET

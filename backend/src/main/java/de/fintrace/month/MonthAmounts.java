@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** Gehalt, Anlage und Sparbetrag – entweder nur für einen Monat oder ab diesem Monat. */
+/** Gehalt, Anlage und Geld zum Ausgeben – entweder nur für einen Monat oder ab diesem Monat. */
 @Entity
 @Table(name = "month_amounts")
 public class MonthAmounts extends PanacheEntityBase {
@@ -31,9 +31,6 @@ public class MonthAmounts extends PanacheEntityBase {
 
     @Column(nullable = false, precision = 12, scale = 2)
     public BigDecimal investment;
-
-    @Column(nullable = false, precision = 12, scale = 2)
-    public BigDecimal savings;
 
     /** Soll zusätzlich zu den verplanten Ausgaben zum freien Ausgeben auf Main liegen. */
     @Column(nullable = false, precision = 12, scale = 2)

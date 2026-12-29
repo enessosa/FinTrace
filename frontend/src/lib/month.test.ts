@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { addMonths, currentMonth, formatDay, formatMonth, formatMonthShort, monthsInclusive } from './month'
+import { addMonths, currentMonth, formatDay, formatMonth, formatMonthShort, monthsInclusive, planningMonth } from './month'
 
 describe('month', () => {
   it('adds months across year boundaries', () => {
     expect(addMonths('2026-12', 1)).toBe('2027-01')
     expect(addMonths('2027-01', -1)).toBe('2026-12')
     expect(addMonths('2026-05', 24)).toBe('2028-05')
+  })
+
+  it('plans the next month once the salary is due', () => {
+    expect(planningMonth(new Date(2026, 11, 19))).toBe('2026-12')
+    expect(planningMonth(new Date(2026, 11, 29))).toBe('2027-01')
   })
 
   it('counts both ends', () => {

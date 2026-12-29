@@ -13,6 +13,13 @@ export function currentMonth(now = new Date()): string {
   return today(now).slice(0, 7)
 }
 
+const SALARY_DAY = 20
+
+/** Monat, der gerade geplant wird: Ende des Monats kommt das Gehalt für den nächsten. */
+export function planningMonth(now = new Date()): string {
+  return addMonths(currentMonth(now), now.getDate() >= SALARY_DAY ? 1 : 0)
+}
+
 export function addMonths(month: string, delta: number): string {
   const [year, m] = month.split('-').map(Number)
   const index = year * 12 + (m - 1) + delta

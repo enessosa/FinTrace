@@ -14,7 +14,6 @@ interface MonthAmountsDialogProps {
 function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps) {
   const [income, setIncome] = useState(plan.income)
   const [investment, setInvestment] = useState(plan.investment)
-  const [savings, setSavings] = useState(plan.savings)
   const [spending, setSpending] = useState(plan.spending)
   // Eine Ausnahme bleibt eine Ausnahme, sonst gälte ein einmaliger Betrag plötzlich für alle Folgemonate.
   const [onward, setOnward] = useState(!plan.amountsOnce)
@@ -23,9 +22,8 @@ function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps)
 
   const fields = [
     { label: `Gehalt von Ende ${formatMonth(addMonths(plan.month, -1))}`, value: income, set: setIncome },
-    { label: 'Anlage ins Depot', value: investment, set: setInvestment },
-    { label: 'Aufs Sparkonto', value: savings, set: setSavings },
-    { label: 'Zum freien Ausgeben auf Main', value: spending, set: setSpending },
+    { label: 'Ins Depot', value: investment, set: setInvestment },
+    { label: 'Zum freien Ausgeben', value: spending, set: setSpending },
   ]
   const invalid = fields.some((f) => Number.isNaN(f.value))
 
@@ -34,7 +32,7 @@ function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps)
     setSaving(true)
     setError(null)
     try {
-      await saveMonthAmounts(plan.month, { income, investment, savings, spending, onward })
+      await saveMonthAmounts(plan.month, { income, investment, spending, onward })
       onSaved()
     } catch (err) {
       setError(err)

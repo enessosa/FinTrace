@@ -1,4 +1,4 @@
-import { Banner, Dialog, FormControl, Stack, TextInput } from '@primer/react'
+import { Banner, Dialog, FormControl, SegmentedControl, Stack, TextInput } from '@primer/react'
 import { useState } from 'react'
 import { describeError } from '../api/client'
 import { createReserve, updateReserve, type Reserve } from '../api/months'
@@ -17,6 +17,7 @@ interface ReserveDialogProps {
 
 function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogProps) {
   const start = reserve?.startMonth ?? startMonth
+  const [monthly, setMonthly] = useState(reserve?.monthly ?? false)
   const [name, setName] = useState(reserve?.name ?? '')
   const [amount, setAmount] = useState(reserve?.amount ?? 0)
   const [alreadySaved, setAlreadySaved] = useState(reserve?.alreadySaved ?? 0)
@@ -24,8 +25,8 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
-  const amountsValid = amount > 0 && alreadySaved <= amount
-  const dueValid = due.month >= start
+  const amountsValid = amount > 0 && (monthly || alreadySaved <= amount)
+  const dueValid = monthly || due.month >= start
   const invalid = name.trim() === '' || !amountsValid || !dueValid
   const months = monthsInclusive(start, due.month)
 
@@ -36,10 +37,11 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
     const input = {
       name: name.trim(),
       amount,
-      alreadySaved,
+      alreadySaved: monthly ? 0 : alreadySaved,
       startMonth: start,
-      dueMonth: due.month,
-      dueDate: due.date,
+      monthly,
+      dueMonth: monthly ? null : due.month,
+      dueDate: monthly ? null : due.date,
       paidOn: reserve?.paidOn ?? null,
     }
     try {
@@ -63,30 +65,42 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
     >
       <Stack gap="normal">
         {error !== null && <Banner variant="critical" title="Fehler" hideTitle description={describeError(error)} />}
+        <SegmentedControl aria-label="Art der Rückstellung" fullWidth>
+          <SegmentedControl.Button selected={!monthly} onClick={() => setMonthly(false)}>
+            Mit Fälligkeit
+          </SegmentedControl.Button>
+          <SegmentedControl.Button selected={monthly} onClick={() => setMonthly(true)}>
+            Jeden Monat fest
+          </SegmentedControl.Button>
+        </SegmentedControl>
         <FormControl required>
           <FormControl.Label>Name</FormControl.Label>
-          <TextInput block autoFocus value={name} placeholder="z. B. Kfz-Versicherung" onChange={(e) => setName(e.target.value)} />
+          <TextInput block autoFocus value={name} placeholder={monthly ? 'z. B. Notgroschen' : 'z. B. Kfz-Versicherung'} onChange={(e) => setName(e.target.value)} />
         </FormControl>
         <FormControl required>
-          <FormControl.Label>Betrag</FormControl.Label>
-          <MoneyInput ariaLabel="Betrag" value={amount} onChange={setAmount} step={0.01} />
+          <FormControl.Label>{monthly ? 'Betrag pro Monat' : 'Betrag'}</FormControl.Label>
+          <MoneyInput ariaLabel={monthly ? 'Betrag pro Monat' : 'Betrag'} value={amount} onChange={setAmount} step={0.01} />
           {Number.isNaN(amount) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
         </FormControl>
-        <MonthDateFields label="Fällig im" from={start} month={due.month} date={due.date} onChange={(month, date) => setDue({ month, date })} />
-        <FormControl>
-          <FormControl.Label>Davon schon zurückgelegt</FormControl.Label>
-          <MoneyInput ariaLabel="Davon schon zurückgelegt" value={alreadySaved} onChange={setAlreadySaved} step={0.01} />
-          {Number.isNaN(alreadySaved) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
-          {alreadySaved > amount && <FormControl.Validation variant="error">Mehr als der Betrag selbst.</FormControl.Validation>}
-        </FormControl>
-        <p className="small muted" style={{ margin: 0 }} role="status">
-          {!dueValid
-            ? 'Die Fälligkeit liegt vor dem ersten Sparmonat.'
-            : amountsValid &&
-              (months === 1
-                ? `Du legst ${formatEuro(amount - alreadySaved)} in einem Monat zurück.`
-                : `Du legst ${months} Monate lang rund ${formatEuro((amount - alreadySaved) / months)} zurück.`)}
-        </p>
+        {!monthly && (
+          <>
+            <MonthDateFields label="Fällig im" from={start} month={due.month} date={due.date} onChange={(month, date) => setDue({ month, date })} />
+            <FormControl>
+              <FormControl.Label>Davon schon zurückgelegt</FormControl.Label>
+              <MoneyInput ariaLabel="Davon schon zurückgelegt" value={alreadySaved} onChange={setAlreadySaved} step={0.01} />
+              {Number.isNaN(alreadySaved) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
+              {alreadySaved > amount && <FormControl.Validation variant="error">Mehr als der Betrag selbst.</FormControl.Validation>}
+            </FormControl>
+            <p className="small muted" style={{ margin: 0 }} role="status">
+              {!dueValid
+                ? 'Die Fälligkeit liegt vor dem ersten Sparmonat.'
+                : amountsValid &&
+                  (months === 1
+                    ? `Du legst ${formatEuro(amount - alreadySaved)} in einem Monat zurück.`
+                    : `Du legst ${months} Monate lang rund ${formatEuro((amount - alreadySaved) / months)} zurück.`)}
+            </p>
+          </>
+        )}
       </Stack>
     </Dialog>
   )

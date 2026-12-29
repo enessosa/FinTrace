@@ -18,7 +18,7 @@ ETF-Sparpläne simulieren und Abos im Blick behalten. FinTrace ist ein **Planung
 | 1 | **Übersicht** | Dashboard: Einnahmen, geplante Ausgaben, frei verfügbarer Rest, Abo-Kosten, Sparplan-Prognose auf einen Blick |
 | 2 | **Monatsbudget** | Einnahmen und geplante Ausgaben je Kategorie eintragen; Visualisierung als Donut- und Balkendiagramm |
 | 3 | **Sparplan** | ETFs aus einer Liste bekannter ETFs auswählen und gewichten, monatliche Raten in **Phasen** planen (z. B. 10 Jahre 500 €, dann 10 Jahre 1.000 €) und die Entwicklung simulieren |
-| 4 | **Monatsplan** | Pro Monat planen und abhaken, Rückstellungen anlegen, Prognose je Konto (Main, Rückstellungen, Sparkonto, Depot) |
+| 4 | **Monatsplan** | Soll-Stand je Konto am Monatsanfang, Rückstellungen, Prognose (Main, Rückstellungen, Sparkonto, Depot) |
 | 5 | **Abos** | Alle Abos mit beliebigem Abrechnungszyklus (wöchentlich … jährlich) erfassen und die Gesamtkosten pro Monat/Jahr sehen |
 
 **Nicht-Ziele:** Bank-Import, Mehrbenutzer/Login, Steuerberechnung (Abgeltungssteuer, Vorabpauschale), Echtzeit-Kurse.
@@ -84,35 +84,22 @@ Flächendiagramm mit P10–P90-Band, erwartetem Verlauf und Einzahlungslinie; Ph
 
 ### 1.4a Sicht „Monatsplan“
 
-Leitfrage: **Wie viel muss auf welchem Konto sein?** Zuerst steht der Soll-Stand je Konto, daneben was da ist und was fehlt.
-Was vom Gehalt wohin geht, ergibt sich daraus.
+Leitfrage: **Wie viel soll am Monatsanfang auf welchem Konto sein?** Vier Konten: **Main** (laufende Ausgaben),
+**Rückstellungen** (größere Kosten, die sicher kommen), **Sparkonto** (Urlaub, Handy …) und **Depot** (langfristig).
 
-Vier Konten: **Main** (Gehalt, Abos, laufende Ausgaben), **Rückstellungen** (größere Kosten, die sicher kommen),
-**Sparkonto** (Urlaub, Handy …) und **Depot** (langfristig).
+Ablauf: Am Monatsende kommt das Gehalt. Kontostände eintragen, dazu der Haken, ob das Gehalt schon verteilt ist.
+Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit Haken nur nötige Korrekturen.
 
-```
-Gehalt + weitere Einnahmen − Anlage − Rückstellungen = Rest zum Ausgeben oder Sparen
-Soll Main = Abos + feste Ausgaben + Posten des Monats + freies Ausgeben
-Soll Rückstellungen = alles, was bis zu diesem Monat zurückgelegt sein muss
-Es fehlt = Soll − Kontostand (mindestens 0)
-Übrig = Stand Main + Rest − Soll Main − Sparkonto
-```
-
-- **Bestandsaufnahme**: Stände der vier Konten am Anfang oder Ende eines Monats (Ende = Anfang des Folgemonats),
-  so wie sie auf den Konten stehen. Dazu gehört, ob das Gehalt noch nicht da, da oder schon verteilt ist – verteiltes
-  Gehalt zählt samt Anlage und Sparbetrag nicht noch einmal. Am Monatsende zeigt der Plan, ob es für den nächsten Monat reicht. Auf Rückstellungen wird nur überwiesen, was bis zum Soll fehlt.
-  Folgemonate rechnen mit dem erwarteten Endstand weiter (höchstens 60 Monate), bis eine neue Bestandsaufnahme kommt.
-  Ohne Bestandsaufnahme rechnet jeder Monat für sich.
-- Das **Gehalt** kommt am Monatsende und ist das Geld für den Folgemonat: Im Plan für Januar steht das Gehalt von Ende Dezember.
-- **Gehalt, Anlage, Sparbetrag, freies Ausgeben** gelten ab einem Monat oder nur für einen Monat. Ohne Eingabe: Einnahmen aus dem
-  Monatsbudget, 500 € Anlage, sonst 0 €.
-- **Posten**: einmalige Einnahme oder Ausgabe in einem Monat, optional mit genauem Datum, abhakbar.
-- **Rückstellung**: Betrag und Fälligkeitsmonat (optional Datum). Der fehlende Betrag wird gleichmäßig auf die Monate
-  vom Start bis einschließlich Fälligkeitsmonat verteilt. Bis sie als bezahlt markiert ist, bleibt überfälliges Geld im Soll-Stand.
-- **Abos** zählen in dem Monat, in dem sie laut Startdatum abgebucht werden, ohne Startdatum mit dem Monatsdurchschnitt.
-- **Prognose**: sechs Monate Soll-Stände, als Säulen (Main, Rückstellungen) und als Tabelle (alle Konten).
-- **Feste Ausgaben** kommen aus dem Monatsbudget. Spar-Kategorien zählen nicht mit, weil Anlage und Sparen schon
-  in der Rechnung stehen. Änderungen an Budget und Abos wirken auch auf vergangene Monate.
+- **Main** = Abos + Ausgaben aus dem Monatsbudget (ohne Spar-Kategorien) + Geld zum freien Ausgeben.
+- **Rückstellungen** = Stand + feste Rücklagen + was für Posten mit Fälligkeit noch fehlt. Eine feste Rücklage ist jeden
+  Monat derselbe Betrag. Ein Posten wird gleichmäßig bis einschließlich Fälligkeitsmonat angespart.
+- **Depot** = Stand + monatliche Anlage. **Sparkonto** = alles, was die anderen Konten nicht brauchen.
+- **Gehalt, Anlage, Geld zum Ausgeben** gelten ab einem Monat oder nur für einen. Ohne Eingabe: Einnahmen aus dem
+  Monatsbudget, 500 € Anlage, 0 € zum Ausgeben.
+- **Ausgegeben** wird nicht einzeln erfasst, sondern ergibt sich aus zwei aufeinanderfolgenden Bestandsaufnahmen (ohne Depot).
+- **Prognose**: erwartete Kontostände der nächsten sechs Monate als Säulen und Tabelle, ab der letzten Bestandsaufnahme
+  (höchstens 60 Monate).
+- Abos zählen in dem Monat, in dem sie laut Startdatum abgebucht werden, ohne Startdatum mit dem Monatsdurchschnitt.
 
 ### 1.5 REST-API
 
@@ -127,10 +114,8 @@ Es fehlt = Soll − Kontostand (mindestens 0)
 | PUT/DELETE | `/api/subscriptions/{id}` | |
 | GET | `/api/subscriptions/summary` | Gesamtkosten |
 | GET | `/api/months/{JJJJ-MM}?count=6` | Monatsplan und Prognose ab diesem Monat |
-| PUT | `/api/months/{JJJJ-MM}/amounts` | Gehalt, Anlage, Sparbetrag, freies Ausgeben |
+| PUT | `/api/months/{JJJJ-MM}/amounts` | Gehalt, Anlage, Geld zum Ausgeben |
 | PUT/DELETE | `/api/months/{JJJJ-MM}/balance` | Bestandsaufnahme zu Monatsbeginn |
-| POST | `/api/month-entries` | Einzelner Posten |
-| PUT/DELETE | `/api/month-entries/{id}` | |
 | GET/POST | `/api/reserves` | Rückstellungen |
 | PUT/DELETE | `/api/reserves/{id}` | |
 | GET | `/api/etfs` | ETF-Katalog |
@@ -147,10 +132,9 @@ Geldbeträge sind im Backend `BigDecimal` (2 Nachkommastellen), Simulationswerte
 budget_category (id, name, color, sort_order)
 budget_item     (id, name, amount, type, category_id → budget_category, note)
 subscription    (id, name, amount, billing_cycle, category, start_date, active, note)
-month_amounts   (id, month, onward, income, investment, savings, spending)
-month_balance   (id, month, main, reserves, savings, depot, salary)
-month_entry     (id, name, amount, type, month, due_date, done)
-reserve         (id, name, amount, already_saved, start_month, due_month, due_date, paid_on)
+month_amounts   (id, month, onward, income, investment, spending)
+month_balance   (id, month, main, reserves, savings, depot, distributed)
+reserve         (id, name, amount, monthly, already_saved, start_month, due_month, due_date, paid_on)
 investment_plan (id, name, initial_capital, inflation_rate, allocations JSONB, phases JSONB, created_at, updated_at)
 ```
 

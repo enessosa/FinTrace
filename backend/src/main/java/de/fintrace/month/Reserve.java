@@ -15,8 +15,8 @@ import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Rückstellung: Der noch fehlende Betrag wird gleichmäßig auf die Monate vom Start bis einschließlich
- * Fälligkeitsmonat verteilt.
+ * Rückstellung. Entweder ein Posten mit Fälligkeit, dessen fehlender Betrag gleichmäßig auf die Monate vom Start bis
+ * einschließlich Fälligkeitsmonat verteilt wird, oder eine feste Rücklage, die jeden Monat um denselben Betrag wächst.
  */
 @Entity
 @Table(name = "reserve")
@@ -32,6 +32,10 @@ public class Reserve extends PanacheEntityBase {
     @Column(nullable = false, precision = 12, scale = 2)
     public BigDecimal amount;
 
+    /** Feste Rücklage: {@link #amount} geht jeden Monat aufs Konto, es gibt keine Fälligkeit. */
+    @Column(nullable = false)
+    public boolean monthly;
+
     /** Betrag, der beim Anlegen schon auf dem Rückstellungskonto lag. */
     @Column(name = "already_saved", nullable = false, precision = 12, scale = 2)
     public BigDecimal alreadySaved;
@@ -39,7 +43,8 @@ public class Reserve extends PanacheEntityBase {
     @Column(name = "start_month", nullable = false)
     public LocalDate startMonth;
 
-    @Column(name = "due_month", nullable = false)
+    /** {@code null} bei festen Rücklagen. */
+    @Column(name = "due_month")
     public LocalDate dueMonth;
 
     @Column(name = "due_date")
@@ -50,14 +55,23 @@ public class Reserve extends PanacheEntityBase {
 
     /** Betrag, der in diesem Monat aufs Rückstellungskonto geht. */
     public BigDecimal contributionIn(YearMonth month) {
+        if (monthly) {
+            return Money.of(month.isBefore(start()) ? BigDecimal.ZERO : amount);
+        }
         if (month.isBefore(start()) || month.isAfter(due()) || isPaidBefore(month)) {
             return Money.of(BigDecimal.ZERO);
         }
         return savedUntil(month).subtract(savedUntil(month.minusMonths(1)));
     }
 
+    /** Was eine feste Rücklage bis einschließlich dieses Monats angesammelt hat. */
+    public BigDecimal accumulatedUntil(YearMonth month) {
+        long months = Math.max(0, ChronoUnit.MONTHS.between(start(), month) + 1);
+        return Money.of(monthly ? amount.multiply(BigDecimal.valueOf(months)) : BigDecimal.ZERO);
+    }
+
     /**
-     * Betrag, der am Monatsende noch auf dem Konto liegen muss. Geplant wird mit Zahlung im
+     * Betrag, der am Monatsende noch für einen Posten mit Fälligkeit auf dem Konto liegen muss. Geplant wird mit Zahlung im
      * Fälligkeitsmonat; ist der schon vorbei und nichts bezahlt, bleibt das Geld gebunden.
      */
     public BigDecimal balanceAtEndOf(YearMonth month, YearMonth current) {
@@ -67,7 +81,7 @@ public class Reserve extends PanacheEntityBase {
         return month.isBefore(start()) || gone ? Money.of(BigDecimal.ZERO) : savedUntil(month);
     }
 
-    /** Betrag, der in diesem Monat auf dem Konto liegen muss, bevor etwas davon bezahlt wird. */
+    /** Betrag, der für einen Posten mit Fälligkeit im Monat da sein muss, bevor er bezahlt wird. */
     public BigDecimal neededIn(YearMonth month, YearMonth current) {
         return payoutMonth().equals(month) && !month.isBefore(start())
                 ? savedUntil(month)
