@@ -343,6 +343,16 @@ body {
 .align-right {
   text-align: right;
 }
+.stocktake {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--base-size-12);
+  margin-bottom: var(--base-size-16);
+}
+.stocktake .grow {
+  flex-basis: 240px;
+}
 .month-nav {
   display: flex;
   flex-wrap: wrap;

@@ -18,6 +18,12 @@ interface MoneyInputProps {
   width?: number
 }
 
+/** parseAmount kennt kein Vorzeichen; ob negative Werte erlaubt sind, entscheidet `min`. */
+function parseSigned(input: string, decimals: number): number {
+  const text = input.trim()
+  return text.startsWith('-') ? -parseAmount(text.slice(1), decimals) : parseAmount(text, decimals)
+}
+
 /**
  * Zahlenfeld mit Einheit. Bewusst kein type="number": Je nach Browsersprache verwirft es Komma oder
  * Punkt, ohne dass die Eingabe erkennbar ungültig wäre. Leere Eingabe wird als 0 behandelt.
@@ -39,7 +45,7 @@ function MoneyInput({
   const text = typed && Object.is(typed.value, value) ? typed.text : formatAmount(value)
 
   function change(next: string) {
-    const parsed = next.trim() === '' ? 0 : parseAmount(next, decimals)
+    const parsed = next.trim() === '' ? 0 : parseSigned(next, decimals)
     const valid = parsed >= min && parsed <= max ? parsed : NaN
     setTyped({ text: next, value: valid })
     onChange(valid)

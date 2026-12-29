@@ -7,6 +7,7 @@ import {
   deleteReserve,
   fetchMonthPlans,
   fetchReserves,
+  saveMonthAmounts,
   updateMonthEntry,
   updateReserve,
   type MonthEntry,
@@ -22,6 +23,7 @@ import MonthEntryDialog from '../components/MonthEntryDialog'
 import PageHead from '../components/PageHead'
 import ReserveDialog from '../components/ReserveDialog'
 import StatCard from '../components/StatCard'
+import StocktakeDialog from '../components/StocktakeDialog'
 import { formatEuro } from '../lib/format'
 import { addMonths, currentMonth, formatDay, formatMonth, today } from '../lib/month'
 import { useApi } from '../lib/useApi'
@@ -32,6 +34,7 @@ type DialogState =
   | { kind: 'entry'; entry?: MonthEntry }
   | { kind: 'reserve'; reserve?: Reserve }
   | { kind: 'amounts' }
+  | { kind: 'stocktake' }
   | null
 
 function MonthPage() {
@@ -98,9 +101,24 @@ function MonthPage() {
         plans.loading && <Loading />
       ) : (
         <>
+          <StocktakeBar plan={plan} onOpen={() => setDialog({ kind: 'stocktake' })} />
           <AccountCards plan={plan} />
           <div className="grid grid--two">
-            <Calculation plan={plan} onEdit={() => setDialog({ kind: 'amounts' })} />
+            <Calculation
+              plan={plan}
+              onEdit={() => setDialog({ kind: 'amounts' })}
+              onSaveRest={() =>
+                run(() =>
+                  saveMonthAmounts(plan.month, {
+                    income: plan.income,
+                    investment: plan.investment,
+                    savings: Math.round((plan.savings + plan.free) * 100) / 100,
+                    spending: plan.spending,
+                    onward: false,
+                  }),
+                )
+              }
+            />
             <ReserveBox
               plan={plan}
               reserves={reserves.data ?? []}
@@ -127,32 +145,75 @@ function MonthPage() {
       {dialog?.kind === 'reserve' && (
         <ReserveDialog reserve={dialog.reserve} startMonth={month} onClose={closeDialog} onSaved={savedDialog} />
       )}
+      {dialog?.kind === 'stocktake' && plan && plans.data && (
+        <StocktakeDialog
+          plan={plan}
+          next={plans.data[1]}
+          onClose={closeDialog}
+          onSaved={(savedMonth) => {
+            savedDialog()
+            setMonth(savedMonth)
+          }}
+        />
+      )}
       {dialog?.kind === 'amounts' && plan && <MonthAmountsDialog plan={plan} onClose={closeDialog} onSaved={savedDialog} />}
     </>
   )
 }
 
-function AccountCards({ plan }: { plan: MonthPlan }) {
+function StocktakeBar({ plan, onOpen }: { plan: MonthPlan; onOpen: () => void }) {
   return (
-    <div className="grid grid--stats">
-      <StatCard
-        label="Bleibt auf Main"
-        value={formatEuro(plan.mainStays)}
-        tone={plan.free < 0 ? 'danger' : 'default'}
-        hint={`${formatEuro(plan.mainNeeded)} davon verplant`}
-      />
-      <StatCard
-        label="Auf Rückstellungen"
-        value={formatEuro(plan.reserves)}
-        hint={`Soll-Stand am Monatsende: ${formatEuro(plan.reservesBalance)}`}
-      />
-      <StatCard label="Aufs Sparkonto" value={formatEuro(plan.savings)} />
-      <StatCard label="Ins Depot" value={formatEuro(plan.investment)} />
+    <div className="stocktake">
+      <span className="grow">
+        {!plan.start ? (
+          <>
+            <strong>Noch keine Bestandsaufnahme.</strong> Trag ein, was auf den Konten liegt, dann rechnet der Plan damit.
+          </>
+        ) : plan.start.measured ? (
+          <>
+            <strong>Bestandsaufnahme</strong> zu Beginn von {formatMonth(plan.month)} ist eingetragen.
+          </>
+        ) : (
+          <>
+            <strong>Hochgerechnete Stände.</strong> Für {formatMonth(plan.month)} gibt es noch keine eigene Bestandsaufnahme.
+          </>
+        )}
+      </span>
+      <Button onClick={onOpen}>{plan.start?.measured ? 'Stände ändern' : 'Bestand aufnehmen'}</Button>
     </div>
   )
 }
 
-function Calculation({ plan, onEdit }: { plan: MonthPlan; onEdit: () => void }) {
+function AccountCards({ plan }: { plan: MonthPlan }) {
+  const { start, end } = plan
+  const course = (from?: number, to?: number) =>
+    from === undefined || to === undefined ? undefined : `Stand ${formatEuro(from)} → ${formatEuro(to)}`
+  return (
+    <div className="grid grid--stats">
+      <StatCard
+        label="Vom Gehalt auf Main"
+        value={formatEuro(plan.mainFromIncome)}
+        tone={plan.free < 0 ? 'danger' : 'default'}
+        hint={`Bedarf ${formatEuro(plan.mainNeeded + plan.spending)}${start ? `, vorhanden ${formatEuro(start.main)}` : ''}`}
+      />
+      <StatCard
+        label="Auf Rückstellungen"
+        value={formatEuro(plan.reserves)}
+        hint={course(start?.reserves, end?.reserves) ?? `Soll-Stand am Monatsende: ${formatEuro(plan.reservesBalance)}`}
+      />
+      <StatCard label="Aufs Sparkonto" value={formatEuro(plan.savings)} hint={course(start?.savings, end?.savings)} />
+      <StatCard label="Ins Depot" value={formatEuro(plan.investment)} hint={course(start?.depot, end?.depot)} />
+    </div>
+  )
+}
+
+interface CalculationProps {
+  plan: MonthPlan
+  onEdit: () => void
+  onSaveRest: () => void
+}
+
+function Calculation({ plan, onEdit, onSaveRest }: CalculationProps) {
   return (
     <Box
       title="Rechnung"
@@ -167,9 +228,19 @@ function Calculation({ plan, onEdit }: { plan: MonthPlan; onEdit: () => void }) 
       <SumRow label="Anlage ins Depot" value={-plan.investment} />
       <SumRow label="Rückstellungen" value={-plan.reserves} />
       <SumRow label="= Rest zum Ausgeben oder Sparen" value={plan.rest} total />
-      <SumRow label="Sparkonto" value={-plan.savings} />
+      {plan.start && <SumRow label="Schon auf Main" value={plan.start.main} />}
       <SumRow label="Verplante Ausgaben auf Main" value={-plan.mainNeeded} />
-      <SumRow label="= Frei zum Ausgeben" value={plan.free} total />
+      {plan.spending > 0 && <SumRow label="Zum freien Ausgeben" value={-plan.spending} />}
+      <SumRow label="Sparkonto" value={-plan.savings} />
+      <SumRow label="= Übrig auf Main" value={plan.free} total />
+      {plan.free > 0 && (
+        <div className="box__row">
+          <span className="grow muted small">Brauchst du das nicht auf Main, kannst du es diesen Monat sparen.</span>
+          <Button size="small" onClick={onSaveRest}>
+            Aufs Sparkonto einplanen
+          </Button>
+        </div>
+      )}
       {plan.free < 0 && (
         <div className="box__row text-danger">
           Es fehlen {formatEuro(-plan.free)}. Spare weniger, verschiebe etwas oder hol den Betrag vom Sparkonto.
@@ -247,6 +318,12 @@ function ReserveBox({ plan, reserves, onAdd, onEdit, onDelete, onPaid }: Reserve
           </div>
         )
       })}
+      {plan.reserves !== plan.reservesPlanned && (
+        <SumRow
+          label={plan.reserves < plan.reservesPlanned ? 'Liegt schon auf dem Konto' : 'Fehlt noch auf dem Konto'}
+          value={Math.round((plan.reserves - plan.reservesPlanned) * 100) / 100}
+        />
+      )}
       {plan.reservesPayout > 0 && <SumRow label="Geht diesen Monat vom Rückstellungskonto ab" value={plan.reservesPayout} />}
     </Box>
   )
@@ -320,6 +397,16 @@ function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => vo
   )
 }
 
+/** Überweisung, darunter der erwartete Stand am Monatsende. */
+function AccountCell({ amount, balance }: { amount: number; balance?: number }) {
+  return (
+    <td className="num">
+      {formatEuro(amount)}
+      {balance !== undefined && <div className="muted small">Stand {formatEuro(balance)}</div>}
+    </td>
+  )
+}
+
 function Forecast({ plans, onSelect }: { plans: MonthPlan[]; onSelect: (month: string) => void }) {
   return (
     <Box title="Prognose für die nächsten Monate">
@@ -331,11 +418,10 @@ function Forecast({ plans, onSelect }: { plans: MonthPlan[]; onSelect: (month: s
           <thead>
             <tr>
               <th>Monat</th>
-              <th className="num">Bleibt auf Main</th>
-              <th className="num">Davon verplant</th>
-              <th className="num">Frei</th>
+              <th className="num">Bedarf auf Main</th>
+              <th className="num">Vom Gehalt auf Main</th>
+              <th className="num">Übrig auf Main</th>
               <th className="num">Auf Rückstellungen</th>
-              <th className="num">Soll-Stand Rückstellungen</th>
               <th className="num">Aufs Sparkonto</th>
               <th className="num">Ins Depot</th>
             </tr>
@@ -348,13 +434,12 @@ function Forecast({ plans, onSelect }: { plans: MonthPlan[]; onSelect: (month: s
                     {formatMonth(p.month)}
                   </Button>
                 </td>
-                <td className="num">{formatEuro(p.mainStays)}</td>
-                <td className="num">{formatEuro(p.mainNeeded)}</td>
+                <td className="num">{formatEuro(p.mainNeeded + p.spending)}</td>
+                <td className="num">{formatEuro(p.mainFromIncome)}</td>
                 <td className={`num${p.free < 0 ? ' text-danger' : ''}`}>{formatEuro(p.free)}</td>
-                <td className="num">{formatEuro(p.reserves)}</td>
-                <td className="num">{formatEuro(p.reservesBalance)}</td>
-                <td className="num">{formatEuro(p.savings)}</td>
-                <td className="num">{formatEuro(p.investment)}</td>
+                <AccountCell amount={p.reserves} balance={p.end?.reserves ?? p.reservesBalance} />
+                <AccountCell amount={p.savings} balance={p.end?.savings} />
+                <AccountCell amount={p.investment} balance={p.end?.depot} />
               </tr>
             ))}
           </tbody>

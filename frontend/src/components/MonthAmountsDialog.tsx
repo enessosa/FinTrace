@@ -15,7 +15,9 @@ function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps)
   const [income, setIncome] = useState(plan.income)
   const [investment, setInvestment] = useState(plan.investment)
   const [savings, setSavings] = useState(plan.savings)
-  const [onward, setOnward] = useState(true)
+  const [spending, setSpending] = useState(plan.spending)
+  // Eine Ausnahme bleibt eine Ausnahme, sonst gälte ein einmaliger Betrag plötzlich für alle Folgemonate.
+  const [onward, setOnward] = useState(!plan.amountsOnce)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
@@ -23,6 +25,7 @@ function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps)
     { label: 'Gehalt', value: income, set: setIncome },
     { label: 'Anlage ins Depot', value: investment, set: setInvestment },
     { label: 'Aufs Sparkonto', value: savings, set: setSavings },
+    { label: 'Zum freien Ausgeben auf Main', value: spending, set: setSpending },
   ]
   const invalid = fields.some((f) => Number.isNaN(f.value))
 
@@ -31,7 +34,7 @@ function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps)
     setSaving(true)
     setError(null)
     try {
-      await saveMonthAmounts(plan.month, { income, investment, savings, onward })
+      await saveMonthAmounts(plan.month, { income, investment, savings, spending, onward })
       onSaved()
     } catch (err) {
       setError(err)
@@ -60,11 +63,11 @@ function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps)
         <RadioGroup name="scope" onChange={(value) => setOnward(value === 'onward')}>
           <RadioGroup.Label>Gilt für</RadioGroup.Label>
           <FormControl>
-            <Radio value="onward" defaultChecked />
+            <Radio value="onward" defaultChecked={!plan.amountsOnce} />
             <FormControl.Label>Ab {formatMonth(plan.month)}</FormControl.Label>
           </FormControl>
           <FormControl>
-            <Radio value="once" />
+            <Radio value="once" defaultChecked={plan.amountsOnce} />
             <FormControl.Label>Nur {formatMonth(plan.month)}</FormControl.Label>
           </FormControl>
         </RadioGroup>

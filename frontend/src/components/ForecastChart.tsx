@@ -3,12 +3,12 @@ import type { MonthPlan } from '../api/months'
 import { formatEuro } from '../lib/format'
 import { formatMonth, formatMonthShort } from '../lib/month'
 
-type SeriesKey = 'mainNeeded' | 'free' | 'reserves' | 'savings' | 'investment'
+type SeriesKey = 'mainFromIncome' | 'incomeLeft' | 'reserves' | 'savings' | 'investment'
 
 /** Reihenfolge = Stapel von unten nach oben. */
 const SERIES: { key: SeriesKey; label: string; color: string }[] = [
-  { key: 'mainNeeded', label: 'Main: verplant', color: 'var(--series-1)' },
-  { key: 'free', label: 'Main: frei', color: 'var(--series-2)' },
+  { key: 'mainFromIncome', label: 'Main', color: 'var(--series-1)' },
+  { key: 'incomeLeft', label: 'Noch zu verteilen', color: 'var(--series-2)' },
   { key: 'reserves', label: 'Rückstellungen', color: 'var(--series-3)' },
   { key: 'savings', label: 'Sparkonto', color: 'var(--series-4)' },
   { key: 'investment', label: 'Depot', color: 'var(--series-5)' },
@@ -42,7 +42,7 @@ function ForecastTooltip({ active, payload }: TooltipProps) {
   )
 }
 
-/** Verteilung der Einnahmen je Monat. Fehlt Geld auf Main, zeigt „frei“ unter die Nulllinie. */
+/** Verteilung der Einnahmen je Monat. Reichen sie nicht, zeigt „Noch zu verteilen“ unter die Nulllinie. */
 function ForecastChart({ plans }: { plans: MonthPlan[] }) {
   return (
     <>

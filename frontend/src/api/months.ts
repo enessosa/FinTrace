@@ -27,23 +27,45 @@ export interface Reserve {
 
 export type ReserveInput = Omit<Reserve, 'id'>
 
+export interface Balances {
+  main: number
+  reserves: number
+  savings: number
+  depot: number
+  /** true: aus einer Bestandsaufnahme, false: hochgerechnet */
+  measured: boolean
+}
+
 export interface MonthPlan {
   month: string
+  /** Gehalt, Anlage usw. gelten nur für diesen Monat */
+  amountsOnce: boolean
   income: number
   extraIncome: number
   investment: number
+  /** Überweisung aufs Rückstellungskonto, vorhandener Stand schon abgezogen */
   reserves: number
+  /** Summe der Monatsraten ohne Blick auf den Kontostand */
+  reservesPlanned: number
   rest: number
   savings: number
-  mainStays: number
   mainNeeded: number
+  spending: number
+  /** muss von den Einnahmen auf Main bleiben */
+  mainFromIncome: number
+  /** von den Einnahmen noch zu verteilen */
+  incomeLeft: number
   mainOpen: number
+  /** übrig auf Main am Monatsende */
   free: number
   subscriptionsTotal: number
   fixedTotal: number
   entriesTotal: number
   reservesBalance: number
   reservesPayout: number
+  /** null, solange es keine Bestandsaufnahme gibt */
+  start: Balances | null
+  end: Balances | null
   /** date === null: Abo ohne Startdatum, Durchschnittskosten pro Monat */
   subscriptions: { name: string; amount: number; date: string | null }[]
   fixedExpenses: { name: string; amount: number }[]
@@ -55,12 +77,16 @@ export interface MonthAmountsInput {
   income: number
   investment: number
   savings: number
+  spending: number
   /** true: ab diesem Monat, false: nur in diesem Monat */
   onward: boolean
 }
 
 export const fetchMonthPlans = (from: string, count: number) => get<MonthPlan[]>(`/months/${from}?count=${count}`)
 export const saveMonthAmounts = (month: string, input: MonthAmountsInput) => put<void>(`/months/${month}/amounts`, input)
+
+export const saveMonthBalance = (month: string, input: Omit<Balances, 'measured'>) => put<void>(`/months/${month}/balance`, input)
+export const deleteMonthBalance = (month: string) => del(`/months/${month}/balance`)
 
 export const createMonthEntry = (input: MonthEntryInput) => post<MonthEntry>('/month-entries', input)
 export const updateMonthEntry = (id: number, input: MonthEntryInput) => put<MonthEntry>(`/month-entries/${id}`, input)

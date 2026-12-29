@@ -89,12 +89,17 @@ Vier Konten: **Main** (Gehalt, Abos, laufende Ausgaben), **Rückstellungen** (gr
 
 ```
 Gehalt + weitere Einnahmen − Anlage − Rückstellungen = Rest zum Ausgeben oder Sparen
-Rest − Sparkonto = bleibt auf Main
-bleibt auf Main − (Abos + feste Ausgaben + Posten des Monats) = frei
+Bedarf auf Main = Abos + feste Ausgaben + Posten des Monats + freies Ausgeben
+Vom Gehalt auf Main = Bedarf − was schon auf Main liegt (mindestens 0)
+Übrig auf Main = schon auf Main + Rest − Bedarf − Sparkonto
 ```
 
-- **Gehalt, Anlage, Sparbetrag** gelten ab einem Monat oder nur für einen Monat. Ohne Eingabe: Einnahmen aus dem
-  Monatsbudget, 500 € Anlage, 0 € Sparen.
+- **Bestandsaufnahme**: Stände der vier Konten am Anfang oder Ende eines Monats (Ende = Anfang des Folgemonats),
+  gespeichert ohne das Gehalt des neuen Monats. Auf Rückstellungen wird nur überwiesen, was bis zum Soll fehlt.
+  Folgemonate rechnen mit dem erwarteten Endstand weiter (höchstens 60 Monate), bis eine neue Bestandsaufnahme kommt.
+  Ohne Bestandsaufnahme rechnet jeder Monat für sich.
+- **Gehalt, Anlage, Sparbetrag, freies Ausgeben** gelten ab einem Monat oder nur für einen Monat. Ohne Eingabe: Einnahmen aus dem
+  Monatsbudget, 500 € Anlage, sonst 0 €.
 - **Posten**: einmalige Einnahme oder Ausgabe in einem Monat, optional mit genauem Datum, abhakbar.
 - **Rückstellung**: Betrag und Fälligkeitsmonat (optional Datum). Der fehlende Betrag wird gleichmäßig auf die Monate
   vom Start bis einschließlich Fälligkeitsmonat verteilt. Bis sie als bezahlt markiert ist, bleibt überfälliges Geld im Soll-Stand.
@@ -116,7 +121,8 @@ bleibt auf Main − (Abos + feste Ausgaben + Posten des Monats) = frei
 | PUT/DELETE | `/api/subscriptions/{id}` | |
 | GET | `/api/subscriptions/summary` | Gesamtkosten |
 | GET | `/api/months/{JJJJ-MM}?count=6` | Monatsplan und Prognose ab diesem Monat |
-| PUT | `/api/months/{JJJJ-MM}/amounts` | Gehalt, Anlage, Sparbetrag |
+| PUT | `/api/months/{JJJJ-MM}/amounts` | Gehalt, Anlage, Sparbetrag, freies Ausgeben |
+| PUT/DELETE | `/api/months/{JJJJ-MM}/balance` | Bestandsaufnahme zu Monatsbeginn |
 | POST | `/api/month-entries` | Einzelner Posten |
 | PUT/DELETE | `/api/month-entries/{id}` | |
 | GET/POST | `/api/reserves` | Rückstellungen |
@@ -135,7 +141,8 @@ Geldbeträge sind im Backend `BigDecimal` (2 Nachkommastellen), Simulationswerte
 budget_category (id, name, color, sort_order)
 budget_item     (id, name, amount, type, category_id → budget_category, note)
 subscription    (id, name, amount, billing_cycle, category, start_date, active, note)
-month_amounts   (id, month, onward, income, investment, savings)
+month_amounts   (id, month, onward, income, investment, savings, spending)
+month_balance   (id, month, main, reserves, savings, depot)
 month_entry     (id, name, amount, type, month, due_date, done)
 reserve         (id, name, amount, already_saved, start_month, due_month, due_date, paid_on)
 investment_plan (id, name, initial_capital, inflation_rate, allocations JSONB, phases JSONB, created_at, updated_at)

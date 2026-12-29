@@ -67,6 +67,13 @@ public class Reserve extends PanacheEntityBase {
         return month.isBefore(start()) || gone ? Money.of(BigDecimal.ZERO) : savedUntil(month);
     }
 
+    /** Betrag, der in diesem Monat auf dem Konto liegen muss, bevor etwas davon bezahlt wird. */
+    public BigDecimal neededIn(YearMonth month, YearMonth current) {
+        return payoutMonth().equals(month) && !month.isBefore(start())
+                ? savedUntil(month)
+                : balanceAtEndOf(month, current);
+    }
+
     /** Monat, in dem das Geld vom Rückstellungskonto abgeht. */
     public YearMonth payoutMonth() {
         return paidOn != null ? YearMonth.from(paidOn) : due();

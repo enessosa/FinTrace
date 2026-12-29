@@ -2,6 +2,7 @@ package de.fintrace.month;
 
 import de.fintrace.common.ApiException;
 import de.fintrace.month.MonthDtos.AmountsRequest;
+import de.fintrace.month.MonthDtos.BalanceRequest;
 import de.fintrace.month.MonthDtos.EntryRequest;
 import de.fintrace.month.MonthDtos.EntryResponse;
 import de.fintrace.month.MonthDtos.MonthPlan;
@@ -47,6 +48,18 @@ public class MonthResource {
     @Path("/months/{month}/amounts")
     public void saveAmounts(@PathParam("month") String month, @Valid AmountsRequest request) {
         service.saveAmounts(parse(month), request);
+    }
+
+    @PUT
+    @Path("/months/{month}/balance")
+    public void saveBalance(@PathParam("month") String month, @Valid BalanceRequest request) {
+        service.saveBalance(parse(month), request);
+    }
+
+    @DELETE
+    @Path("/months/{month}/balance")
+    public void deleteBalance(@PathParam("month") String month) {
+        service.deleteBalance(parse(month));
     }
 
     @POST

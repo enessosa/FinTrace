@@ -21,7 +21,23 @@ public final class MonthDtos {
             @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal income,
             @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal investment,
             @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal savings,
+            @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal spending,
             boolean onward) {
+    }
+
+    public record BalanceRequest(
+            @NotNull @Digits(integer = 10, fraction = 2) BigDecimal main,
+            @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal reserves,
+            @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal savings,
+            @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal depot) {
+    }
+
+    /** Kontostände. {@code measured}: aus einer Bestandsaufnahme, sonst hochgerechnet. */
+    public record Balances(BigDecimal main, BigDecimal reserves, BigDecimal savings, BigDecimal depot,
+            boolean measured) {
+        static Balances of(MonthBalance b) {
+            return new Balances(b.main, b.reserves, b.savings, b.depot, true);
+        }
     }
 
     /** Ist {@code dueDate} gesetzt, bestimmt es den Monat. */
@@ -70,28 +86,38 @@ public final class MonthDtos {
     /**
      * Prognose eines Monats.
      *
+     * @param amountsOnce      Gehalt, Anlage usw. sind eine Ausnahme nur für diesen Monat
      * @param income           regelmäßiges Gehalt
      * @param extraIncome      einmalige Einnahmen des Monats
-     * @param reserves         Überweisung aufs Rückstellungskonto
+     * @param reserves         Überweisung aufs Rückstellungskonto; was dort schon liegt, ist abgezogen
+     * @param reservesPlanned  Summe der Monatsraten ohne Blick auf den Kontostand
      * @param rest             Einnahmen − Anlage − Rückstellungen
      * @param savings          Überweisung aufs Sparkonto (aus dem Rest)
-     * @param mainStays        bleibt auf Main: Rest − Sparen
      * @param mainNeeded       Abos + feste Ausgaben + Ausgaben des Monats
+     * @param spending         zusätzlich zum freien Ausgeben eingeplant
+     * @param mainFromIncome   muss von den Einnahmen auf Main bleiben: Bedarf minus vorhandener Stand
+     * @param incomeLeft       von den Einnahmen noch zu verteilen
      * @param mainOpen         noch nicht abgehakte Ausgaben des Monats
-     * @param free             frei zum Ausgeben: mainStays − mainNeeded
+     * @param free             übrig auf Main am Monatsende: Stand + Rest − Sparen − Bedarf
      * @param reservesBalance  Soll-Stand des Rückstellungskontos am Monatsende
      * @param reservesPayout   geht diesen Monat vom Rückstellungskonto ab
+     * @param start            Kontostände zu Monatsbeginn, {@code null} ohne Bestandsaufnahme
+     * @param end              erwartete Kontostände am Monatsende, {@code null} ohne Bestandsaufnahme
      */
     public record MonthPlan(
             YearMonth month,
+            boolean amountsOnce,
             BigDecimal income,
             BigDecimal extraIncome,
             BigDecimal investment,
             BigDecimal reserves,
+            BigDecimal reservesPlanned,
             BigDecimal rest,
             BigDecimal savings,
-            BigDecimal mainStays,
             BigDecimal mainNeeded,
+            BigDecimal spending,
+            BigDecimal mainFromIncome,
+            BigDecimal incomeLeft,
             BigDecimal mainOpen,
             BigDecimal free,
             BigDecimal subscriptionsTotal,
@@ -99,6 +125,8 @@ public final class MonthDtos {
             BigDecimal entriesTotal,
             BigDecimal reservesBalance,
             BigDecimal reservesPayout,
+            Balances start,
+            Balances end,
             List<Charge> subscriptions,
             List<NamedAmount> fixedExpenses,
             List<EntryResponse> entries,

@@ -34,4 +34,8 @@ public class MonthAmounts extends PanacheEntityBase {
 
     @Column(nullable = false, precision = 12, scale = 2)
     public BigDecimal savings;
+
+    /** Soll zusätzlich zu den verplanten Ausgaben zum freien Ausgeben auf Main liegen. */
+    @Column(nullable = false, precision = 12, scale = 2)
+    public BigDecimal spending;
 }

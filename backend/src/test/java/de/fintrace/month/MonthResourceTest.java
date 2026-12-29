@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 
 import de.fintrace.budget.BudgetItem;
 import de.fintrace.subscription.Subscription;
@@ -20,6 +21,7 @@ class MonthResourceTest {
     void cleanUp() {
         QuarkusTransaction.requiringNew().run(() -> {
             MonthAmounts.deleteAll();
+            MonthBalance.deleteAll();
             MonthEntry.deleteAll();
             Reserve.deleteAll();
             BudgetItem.deleteAll();
@@ -68,12 +70,53 @@ class MonthResourceTest {
         amounts("2090-03", 3500, 0, 0, false);
         given().get("/api/months/2090-01?count=4").then()
                 .body("income", contains(0.0f, 3000.0f, 3500.0f, 3000.0f))
+                .body("amountsOnce", contains(false, false, true, false))
                 .body("investment", contains(500.0f, 600.0f, 0.0f, 600.0f))
                 .body("savings", contains(0.0f, 100.0f, 0.0f, 100.0f));
 
         amounts("2090-03", 4000, 500, 0, true);
         given().get("/api/months/2090-02?count=3").then()
                 .body("income", contains(3000.0f, 4000.0f, 4000.0f));
+    }
+
+    @Test
+    void stocktakeReducesWhatMainAndReservesNeed() {
+        amounts("2090-01", 2000, 500, 300, true);
+        post("/api/reserves", """
+                {"name":"Steuer","amount":600,"alreadySaved":0,"startMonth":"2090-01","dueMonth":"2090-03"}""");
+        post("/api/month-entries", """
+                {"name":"Reise","amount":400,"type":"EXPENSE","month":"2090-01"}""");
+        given().get("/api/months/2090-01").then()
+                .body("[0].start", nullValue())
+                .body("[0].mainFromIncome", equalTo(400.0f))
+                .body("[0].free", equalTo(600.0f));
+
+        balance("2090-01", 1000, 250);
+        given().get("/api/months/2090-01?count=3").then()
+                // auf Main liegen schon 1000, auf Rückstellungen 250 statt der nötigen 200
+                .body("[0].mainFromIncome", equalTo(0.0f))
+                .body("[0].reserves", equalTo(0.0f))
+                .body("[0].reservesPlanned", equalTo(200.0f))
+                .body("[0].incomeLeft", equalTo(1200.0f))
+                .body("[0].free", equalTo(1800.0f))
+                .body("start.measured", contains(true, false, false))
+                .body("start.main", contains(1000.0f, 1800.0f, 2850.0f))
+                .body("reserves", contains(0.0f, 150.0f, 200.0f))
+                .body("end.reserves", contains(250.0f, 400.0f, 0.0f))
+                .body("end.savings", contains(300.0f, 600.0f, 900.0f))
+                .body("end.depot", contains(500.0f, 1000.0f, 1500.0f));
+        // auch ein späterer Einstieg rechnet ab der Bestandsaufnahme
+        given().get("/api/months/2090-03").then().body("[0].start.main", equalTo(2850.0f));
+
+        // eine neue Bestandsaufnahme ersetzt die Hochrechnung; fehlendes Geld wird aufgefüllt
+        balance("2090-02", -100, 0);
+        given().get("/api/months/2090-02").then()
+                .body("[0].start.measured", equalTo(true))
+                .body("[0].mainFromIncome", equalTo(100.0f))
+                .body("[0].reserves", equalTo(400.0f));
+
+        given().delete("/api/months/2090-02/balance").then().statusCode(204);
+        given().delete("/api/months/2090-02/balance").then().statusCode(404);
     }
 
     @Test
@@ -95,6 +138,12 @@ class MonthResourceTest {
                 {"income":%d,"investment":%d,"savings":%d,"onward":%b}"""
                 .formatted(income, investment, savings, onward))
                 .put("/api/months/" + month + "/amounts").then().statusCode(204);
+    }
+
+    private static void balance(String month, int main, int reserves) {
+        given().contentType(ContentType.JSON).body("""
+                {"main":%d,"reserves":%d,"savings":0,"depot":0}""".formatted(main, reserves))
+                .put("/api/months/" + month + "/balance").then().statusCode(204);
     }
 
     private static void post(String path, String json) {
