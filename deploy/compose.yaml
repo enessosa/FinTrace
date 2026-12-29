@@ -27,6 +27,11 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-fintrace}
       DB_USERNAME: ${POSTGRES_USER:-fintrace}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
+      # Erinnerungen, ohne NTFY_URL aus
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOPIC: ${NTFY_TOPIC:-fintrace}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+      NTFY_EMAIL: ${NTFY_EMAIL:-}
     depends_on:
       postgres:
         condition: service_healthy

@@ -19,6 +19,7 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
   const start = reserve?.startMonth ?? startMonth
   const [monthly, setMonthly] = useState(reserve?.monthly ?? false)
   const [debited, setDebited] = useState(reserve?.debited ?? true)
+  const [debitDay, setDebitDay] = useState(reserve?.debitDay?.toString() ?? '')
   const [name, setName] = useState(reserve?.name ?? '')
   const [amount, setAmount] = useState(reserve?.amount ?? 0)
   const [alreadySaved, setAlreadySaved] = useState(reserve?.alreadySaved ?? 0)
@@ -28,7 +29,8 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
 
   const amountsValid = amount > 0 && (monthly || alreadySaved <= amount)
   const dueValid = monthly || due.month >= start
-  const invalid = name.trim() === '' || !amountsValid || !dueValid
+  const dayValid = !monthly || !debited || debitDay === '' || (/^\d{1,2}$/.test(debitDay) && +debitDay >= 1 && +debitDay <= 31)
+  const invalid = name.trim() === '' || !amountsValid || !dueValid || !dayValid
   const months = monthsInclusive(start, due.month)
 
   async function save() {
@@ -42,6 +44,7 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
       startMonth: start,
       monthly,
       debited: monthly && debited,
+      debitDay: monthly && debited && debitDay !== '' ? Number(debitDay) : null,
       dueMonth: monthly ? null : due.month,
       dueDate: monthly ? null : due.date,
       paidOn: reserve?.paidOn ?? null,
@@ -89,6 +92,14 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
             <Checkbox checked={debited} onChange={(e) => setDebited(e.target.checked)} />
             <FormControl.Label>Wird jeden Monat abgebucht</FormControl.Label>
             <FormControl.Caption>Ohne Haken sammelt sich der Betrag Monat für Monat an.</FormControl.Caption>
+          </FormControl>
+        )}
+        {monthly && debited && (
+          <FormControl>
+            <FormControl.Label>Abbuchungstag (optional)</FormControl.Label>
+            <TextInput inputMode="numeric" value={debitDay} placeholder="z. B. 15" onChange={(e) => setDebitDay(e.target.value.trim())} />
+            <FormControl.Caption>Am Tag vorher erinnert FinTrace ans Überweisen auf Main.</FormControl.Caption>
+            {!dayValid && <FormControl.Validation variant="error">Bitte einen Tag von 1 bis 31 eingeben.</FormControl.Validation>}
           </FormControl>
         )}
         {!monthly && (

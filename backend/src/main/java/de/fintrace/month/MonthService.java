@@ -257,6 +257,7 @@ public class MonthService {
         r.amount = Money.of(request.amount());
         r.monthly = monthly;
         r.debited = monthly && Boolean.TRUE.equals(request.debited());
+        r.debitDay = r.debited ? request.debitDay() : null;
         r.alreadySaved = Money.of(monthly ? BigDecimal.ZERO : request.alreadySaved());
         r.startMonth = start;
         r.dueMonth = due;

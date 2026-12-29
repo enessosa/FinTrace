@@ -2,12 +2,15 @@ package de.fintrace.month;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 
 public final class MonthDtos {
@@ -43,17 +46,20 @@ public final class MonthDtos {
             @NotNull YearMonth startMonth,
             Boolean monthly,
             Boolean debited,
+            @Min(1) @Max(31) Integer debitDay,
             YearMonth dueMonth,
             LocalDate dueDate,
             LocalDate paidOn) {
     }
 
+    /** {@code nextDebit}: nächster Tag, an dem das Geld auf Main gebraucht wird, {@code null} wenn unbekannt oder bezahlt. */
     public record ReserveResponse(Long id, String name, BigDecimal amount, BigDecimal alreadySaved,
-            YearMonth startMonth, boolean monthly, boolean debited, YearMonth dueMonth, LocalDate dueDate, LocalDate paidOn) {
+            YearMonth startMonth, boolean monthly, boolean debited, Integer debitDay, YearMonth dueMonth,
+            LocalDate dueDate, LocalDate paidOn, LocalDate nextDebit) {
         static ReserveResponse of(Reserve r) {
-            return new ReserveResponse(r.id, r.name, r.amount, r.alreadySaved, r.start(), r.monthly, r.debited,
+            return new ReserveResponse(r.id, r.name, r.amount, r.alreadySaved, r.start(), r.monthly, r.debited, r.debitDay,
                     r.monthly ? null : r.due(), r.dueDate,
-                    r.paidOn);
+                    r.paidOn, r.nextDebit(LocalDate.now(ZoneId.of("Europe/Berlin"))));
         }
     }
 

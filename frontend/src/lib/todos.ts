@@ -38,6 +38,13 @@ function isDueSoon(r: Reserve): boolean {
   return r.dueDate ? r.dueDate <= today(limit) : r.dueMonth <= currentMonth()
 }
 
+/** Feste Rücklage, die heute oder morgen abgebucht wird. */
+function isDebitedNext(r: Reserve): boolean {
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  return r.monthly && r.nextDebit !== null && r.nextDebit <= today(tomorrow)
+}
+
 /** Was auf den Konten noch zu verschieben ist, z. B. „Main −26,07 € · Sparkonto +26,07 €“. */
 function transfers({ start, target }: MonthPlan): string {
   return ACCOUNTS.map((a) => ({ label: a.label, change: Math.round((target[a.key] - start[a.key]) * 100) / 100 }))
@@ -62,12 +69,19 @@ export function buildTodos(plan: MonthPlan, reserves: Reserve[], assets: Asset[]
     const detail = transfers(plan)
     if (detail) todos.push({ title: 'Geld umbuchen', detail, to: '/monat' })
   }
+  for (const r of reserves.filter(isDebitedNext)) {
+    todos.push({
+      title: `${formatEuro(r.amount)} auf Main überweisen`,
+      detail: `Von Rückstellungen, ${r.name} wird am ${formatDay(r.nextDebit!)} abgebucht.`,
+      to: '/monat',
+    })
+  }
   for (const r of reserves.filter(isDueSoon)) {
     const due = r.dueDate ? formatDay(r.dueDate) : formatMonth(r.dueMonth!)
     const overdue = isOverdue(r)
     todos.push({
       title: `${r.name}: ${formatEuro(r.amount)}`,
-      detail: overdue ? `War fällig ${due}. Schon bezahlt? Dann abhaken.` : `Fällig ${due}`,
+      detail: overdue ? `War fällig ${due}. Schon bezahlt? Dann abhaken.` : `Fällig ${due}. Vorher von Rückstellungen auf Main überweisen.`,
       to: '/monat',
       urgent: overdue,
     })

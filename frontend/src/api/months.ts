@@ -11,12 +11,16 @@ export interface Reserve {
   monthly: boolean
   /** feste Rücklage: wird jeden Monat abgebucht, sonst sammelt sie sich an */
   debited: boolean
+  /** Tag der monatlichen Abbuchung, null wenn unbekannt */
+  debitDay: number | null
   dueMonth: string | null
   dueDate: string | null
   paidOn: string | null
+  /** nächster Tag, an dem das Geld auf Main gebraucht wird */
+  nextDebit: string | null
 }
 
-export type ReserveInput = Omit<Reserve, 'id'>
+export type ReserveInput = Omit<Reserve, 'id' | 'nextDebit'>
 
 export interface Balances {
   main: number

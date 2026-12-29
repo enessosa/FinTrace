@@ -1,8 +1,10 @@
 package de.fintrace.month;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +61,30 @@ class ReserveTest {
         r.debited = true;
         assertNeeded("150.00", r, MAR);
         assertEquals(new BigDecimal("0.00"), r.balanceAtEndOf(MAR, JAN));
+    }
+
+    @Test
+    void nextDebitFollowsDayAndMonthLength() {
+        Reserve r = dueInMarch("150.00", "0.00");
+        r.monthly = true;
+        r.debited = true;
+        assertNull(r.nextDebit(JAN.atDay(1)));
+        r.debitDay = 31;
+        assertEquals(JAN.atDay(31), r.nextDebit(JAN.minusMonths(1).atDay(5)));
+        assertEquals(JAN.atDay(31), r.nextDebit(JAN.atDay(31)));
+        assertEquals(LocalDate.of(2027, 2, 28), r.nextDebit(LocalDate.of(2027, 2, 1)));
+        r.debitDay = 1;
+        assertEquals(LocalDate.of(2027, 2, 1), r.nextDebit(JAN.atDay(31)));
+    }
+
+    @Test
+    void nextDebitOfDatedReserveEndsWithPayment() {
+        Reserve r = dueInMarch("300.00", "0.00");
+        assertNull(r.nextDebit(JAN.atDay(1)));
+        r.dueDate = MAR.atDay(10);
+        assertEquals(MAR.atDay(10), r.nextDebit(JAN.atDay(1)));
+        r.paidOn = MAR.atDay(9);
+        assertNull(r.nextDebit(MAR.atDay(9)));
     }
 
     private static void assertNeeded(String expected, Reserve r, YearMonth month) {

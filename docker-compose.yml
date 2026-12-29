@@ -20,6 +20,11 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/fintrace
       DB_USERNAME: fintrace
       DB_PASSWORD: fintrace
+      # Erinnerungen, ohne NTFY_URL aus
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOPIC: ${NTFY_TOPIC:-fintrace}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+      NTFY_EMAIL: ${NTFY_EMAIL:-}
     depends_on:
       postgres:
         condition: service_healthy

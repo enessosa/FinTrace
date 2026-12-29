@@ -10,8 +10,8 @@ const plan: MonthPlan = {
   target: { main: 240, reserves: 306, savings: 426, depot: 5500 },
 }
 const reserve: Reserve = {
-  id: 1, name: 'Ticket', amount: 50, alreadySaved: 50, startMonth: '2026-12', monthly: false, debited: false,
-  dueMonth: '2027-01', dueDate: '2027-01-05', paidOn: null,
+  id: 1, name: 'Ticket', amount: 50, alreadySaved: 50, startMonth: '2026-12', monthly: false, debited: false, debitDay: null,
+  dueMonth: '2027-01', dueDate: '2027-01-05', paidOn: null, nextDebit: '2027-01-05',
 }
 const asset: Asset = { id: 1, name: 'Laptop', kind: 'KEEP', purchasePrice: null, marketValue: 900, valuedOn: '2026-12-01', note: null }
 
@@ -46,6 +46,12 @@ describe('buildTodos', () => {
       [],
     )
     expect(todos.map((t) => [t.title.split(':')[0], t.urgent])).toEqual([['Ticket', false], ['Alt', true]])
+  })
+
+  it('asks for the transfer on the day before a monthly debit', () => {
+    const kv = { ...reserve, name: 'KV', monthly: true, debited: true, debitDay: 30, dueMonth: null, dueDate: null, nextDebit: '2026-12-30' }
+    const todos = buildTodos({ ...plan, start: plan.target }, [kv, { ...kv, name: 'Später', nextDebit: '2026-12-31' }], [])
+    expect(todos.map((t) => t.detail)).toEqual(['Von Rückstellungen, KV wird am 30.12.2026 abgebucht.'])
   })
 
   it('collects outdated market prices', () => {

@@ -111,7 +111,7 @@ describe('MonthPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     await waitFor(() =>
       expect(createReserve).toHaveBeenCalledWith({
-        name: 'Steuer', amount: 600, alreadySaved: 0, startMonth: month, monthly: false, debited: false, dueMonth, dueDate: null, paidOn: null,
+        name: 'Steuer', amount: 600, alreadySaved: 0, startMonth: month, monthly: false, debited: false, debitDay: null, dueMonth, dueDate: null, paidOn: null,
       }),
     )
   })
@@ -127,7 +127,7 @@ describe('MonthPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     await waitFor(() =>
       expect(createReserve).toHaveBeenCalledWith({
-        name: 'Notgroschen', amount: 50, alreadySaved: 0, startMonth: month, monthly: true, debited: false, dueMonth: null, dueDate: null, paidOn: null,
+        name: 'Notgroschen', amount: 50, alreadySaved: 0, startMonth: month, monthly: true, debited: false, debitDay: null, dueMonth: null, dueDate: null, paidOn: null,
       }),
     )
   })

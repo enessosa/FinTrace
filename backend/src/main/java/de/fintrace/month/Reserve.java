@@ -41,6 +41,14 @@ public class Reserve extends PanacheEntityBase {
     @Column(nullable = false)
     public boolean debited;
 
+    /** Tag im Monat, an dem abgebucht wird; {@code null}, wenn unbekannt. In kürzeren Monaten zählt der letzte Tag. */
+    @Column(name = "debit_day")
+    public Integer debitDay;
+
+    /** Abbuchung, an die zuletzt erinnert wurde. */
+    @Column(name = "reminded_for")
+    public LocalDate remindedFor;
+
     /** Betrag, der beim Anlegen schon auf dem Rückstellungskonto lag. */
     @Column(name = "already_saved", nullable = false, precision = 12, scale = 2)
     public BigDecimal alreadySaved;
@@ -97,6 +105,29 @@ public class Reserve extends PanacheEntityBase {
                 ? !YearMonth.from(paidOn).isAfter(month)
                 : !due().isAfter(month) && !due().isBefore(current);
         return gone ? Money.of(BigDecimal.ZERO) : savedUntil(month);
+    }
+
+    /**
+     * Tag, an dem das Geld auf Main gebraucht wird, {@code null} wenn unbekannt oder schon bezahlt. Bei einem
+     * überfälligen Posten liegt er in der Vergangenheit.
+     */
+    public LocalDate nextDebit(LocalDate today) {
+        if (!monthly) {
+            return paidOn == null ? dueDate : null;
+        }
+        if (!debited || debitDay == null) {
+            return null;
+        }
+        YearMonth month = YearMonth.from(today);
+        if (month.isBefore(start())) {
+            month = start();
+        }
+        LocalDate debit = debitIn(month);
+        return debit.isBefore(today) ? debitIn(month.plusMonths(1)) : debit;
+    }
+
+    private LocalDate debitIn(YearMonth month) {
+        return month.atDay(Math.min(debitDay, month.lengthOfMonth()));
     }
 
     private BigDecimal accumulatedUntil(YearMonth month) {

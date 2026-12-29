@@ -315,7 +315,10 @@ function ReserveBox({ plan, reserves, onAdd, onEdit, onDelete, onPaid }: Reserve
 }
 
 function describe(r: Reserve): string {
-  if (r.dueMonth === null) return r.debited ? 'wird jeden Monat abgebucht' : `${formatEuro(r.amount)} pro Monat, sammelt sich an`
+  if (r.dueMonth === null) {
+    if (!r.debited) return `${formatEuro(r.amount)} pro Monat, sammelt sich an`
+    return r.debitDay ? `wird jeden Monat am ${r.debitDay}. abgebucht` : 'wird jeden Monat abgebucht'
+  }
   return `${formatEuro(r.amount)}, fällig ${r.dueDate ? formatDay(r.dueDate) : formatMonth(r.dueMonth)}`
 }
 
