@@ -2,7 +2,7 @@ import { BaseStyles, ThemeProvider } from '@primer/react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createReserve, fetchMonthPlans, saveMonthBalance, type MonthPlan } from '../api/months'
+import { createReserve, deleteMonthAmounts, fetchMonthPlans, saveMonthBalance, type MonthPlan } from '../api/months'
 import { addMonths, formatMonth, planningMonth } from '../lib/month'
 import MonthPage from './MonthPage'
 
@@ -10,6 +10,7 @@ vi.mock('../api/months', () => ({
   fetchMonthPlans: vi.fn(),
   fetchReserves: vi.fn(() => Promise.resolve([])),
   createReserve: vi.fn(() => Promise.resolve()),
+  deleteMonthAmounts: vi.fn(() => Promise.resolve()),
   saveMonthBalance: vi.fn(() => Promise.resolve()),
 }))
 
@@ -17,7 +18,7 @@ const month = planningMonth()
 
 const unknown: MonthPlan = {
   month, amountsOnce: false, income: 2500, investment: 500, spending: 300, plannedBefore: null, spentBefore: null,
-  subscriptionsTotal: 20, fixedTotal: 0, source: 'UNKNOWN', shortfall: 0, reserveMonths: [],
+  subscriptionsTotal: 20, source: 'UNKNOWN', shortfall: 0, reserveMonths: [],
   start: { main: 2500, reserves: 0, savings: 0, depot: 0 },
   target: { main: 400, reserves: 200, savings: 1400, depot: 500 },
 }
@@ -79,6 +80,13 @@ describe('MonthPage', () => {
     renderPage(unknown)
     fireEvent.click(await screen.findByRole('button', { name: 'Nächster Monat' }))
     await waitFor(() => expect(fetchMonthPlans).toHaveBeenLastCalledWith(addMonths(month, 1), 6))
+  })
+
+  it('takes amounts from the budget and can reset an exception', async () => {
+    renderPage({ ...distributed, amountsOnce: true })
+    expect(await screen.findByText('Nur für diesen Monat')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Zurücksetzen' }))
+    await waitFor(() => expect(deleteMonthAmounts).toHaveBeenCalledWith(month))
   })
 
   it('creates a reserve with a due date and previews the monthly rate', async () => {

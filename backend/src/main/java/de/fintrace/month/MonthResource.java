@@ -48,6 +48,13 @@ public class MonthResource {
         service.saveAmounts(parse(month), request);
     }
 
+    /** Ausnahme aufheben, es gilt wieder das Monatsbudget. */
+    @DELETE
+    @Path("/months/{month}/amounts")
+    public void deleteAmounts(@PathParam("month") String month) {
+        service.deleteAmounts(parse(month));
+    }
+
     @PUT
     @Path("/months/{month}/balance")
     public void saveBalance(@PathParam("month") String month, @Valid BalanceRequest request) {

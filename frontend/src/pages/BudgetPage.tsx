@@ -1,6 +1,7 @@
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  CalendarIcon,
   CreditCardIcon,
   PencilIcon,
   PlusIcon,
@@ -87,13 +88,19 @@ function BudgetPage() {
   }
 
   const s = summary.data
+  const automatic = s
+    ? [
+        { to: '/abos', label: 'Abos', icon: CreditCardIcon, amount: s.subscriptionsMonthly },
+        { to: '/monat', label: 'Feste Rücklagen', icon: CalendarIcon, amount: s.reservesMonthly },
+      ].filter((a) => a.amount > 0)
+    : []
   const error = summary.error ?? items.error ?? categories.error
 
   return (
     <>
       <PageHead
         title="Monatsbudget"
-        description="Plane, wofür dein Geld jeden Monat da ist. Kein Tracking – nur der Plan."
+        description="Dein allgemeiner Plan für jeden Monat. Der Monatsplan übernimmt ihn."
         actions={
           <Button variant="primary" leadingVisual={PlusIcon} onClick={() => setItemDialog({ type: 'EXPENSE' })}>
             Neuer Posten
@@ -113,13 +120,13 @@ function BudgetPage() {
               label="Geplante Ausgaben"
               icon={ArrowUpIcon}
               value={formatEuro(s.totalExpenses)}
-              hint={`davon Abos ${formatEuro(s.subscriptionsMonthly)}`}
+              hint="mit Abos und festen Rücklagen"
             />
             <StatCard
               label="Noch frei"
               value={formatEuro(s.remaining)}
               tone={s.remaining < 0 ? 'danger' : 'success'}
-              hint={s.remaining < 0 ? 'Du planst mehr aus, als reinkommt' : 'nicht verplant'}
+              hint={s.remaining < 0 ? 'Du planst mehr aus, als reinkommt' : 'kann aufs Sparkonto'}
             />
             <StatCard label="Sparquote" value={formatPercent(s.savingsRate)} hint="Spar-Kategorien ÷ Einnahmen" />
           </div>
@@ -206,7 +213,7 @@ function BudgetPage() {
               </Button>
             }
           >
-            {expenses.length === 0 && (s?.subscriptionsMonthly ?? 0) === 0 ? (
+            {expenses.length === 0 && automatic.length === 0 ? (
               <div className="box__empty">Noch keine Ausgaben geplant.</div>
             ) : (
               <>
@@ -222,17 +229,16 @@ function BudgetPage() {
                       onDelete={() => removeItem(item)}
                     />
                   ))}
-                {s && s.subscriptionsMonthly > 0 && (
-                  <div className="box__row">
-                    <CreditCardIcon className="muted" />
+                {automatic.map((a) => (
+                  <div className="box__row" key={a.label}>
+                    <a.icon className="muted" />
                     <span className="grow">
-                      <Link to="/abos">Abos aus dem Abo-Tracker</Link>{' '}
-                      <Label variant="secondary">automatisch</Label>
+                      <Link to={a.to}>{a.label}</Link> <Label variant="secondary">automatisch</Label>
                     </span>
-                    <span className="num">{formatEuro(s.subscriptionsMonthly)}</span>
+                    <span className="num">{formatEuro(a.amount)}</span>
                     <span style={{ width: 64 }} />
                   </div>
-                )}
+                ))}
               </>
             )}
           </Box>

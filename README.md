@@ -31,6 +31,8 @@ ETF-Sparpläne simulieren und Abos im Blick behalten. FinTrace ist ein **Planung
   - Summe Einnahmen, Summe Ausgaben, verbleibender Rest, Sparquote
   - Summe je Kategorie inkl. Anteil in %
   - Die Abo-Kosten aus dem Abo-Tracker fließen als eigene, virtuelle Kategorie **„Abos“** ein (normiert auf Monat), damit der Plan vollständig ist.
+  - Ebenso automatisch zählen die **festen Rücklagen**.
+- Das Monatsbudget ist der **allgemeine Plan** für jeden Monat, der Monatsplan (1.4a) der für einen konkreten Monat.
 - **Visualisierung**: Donut (Anteile der Kategorien), Balken je Kategorie, Fortschrittsbalken „verplant vs. Einnahmen“.
 
 ### 1.3 Sicht „Sparplan“ (ETF-Simulation)
@@ -90,13 +92,12 @@ Leitfrage: **Wie viel soll am Monatsanfang auf welchem Konto sein?** Vier Konten
 Ablauf: Am Monatsende kommt das Gehalt. Kontostände eintragen, dazu der Haken, ob das Gehalt schon verteilt ist.
 Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit Haken nur nötige Korrekturen.
 
-- **Main** = Abos + Ausgaben aus dem Monatsbudget (ohne Spar-Kategorien) + Geld zum freien Ausgeben (Einkäufe usw.)
+- **Main** = Abos + Ausgaben aus dem Monatsbudget (ohne Spar-Kategorien)
 - **Rückstellungen** = genau die Summe, die alle Posten am Monatsanfang brauchen. Ein Posten mit Fälligkeit wird
   gleichmäßig bis einschließlich Fälligkeitsmonat angespart. Eine feste Rücklage wird entweder jeden Monat abgebucht
   oder sammelt sich an. Liegt mehr auf dem Konto, geht der Überschuss aufs Sparkonto.
-- **Depot** = Stand + monatliche Anlage. **Sparkonto** = alles, was die anderen Konten nicht brauchen.
-- **Gehalt, Anlage, Geld zum Ausgeben** gelten ab einem Monat oder nur für einen. Ohne Eingabe: Einnahmen aus dem
-  Monatsbudget, 500 € Anlage, 0 € zum Ausgeben.
+- **Depot** = Stand + Spar-Kategorien aus dem Monatsbudget. **Sparkonto** = alles, was die anderen Konten nicht brauchen.
+- **Gehalt, Anlage, Ausgaben** kommen aus dem Monatsbudget und lassen sich für einen einzelnen Monat ändern.
 - **Ausgegeben** wird nicht einzeln erfasst, sondern ergibt sich aus zwei aufeinanderfolgenden Bestandsaufnahmen (ohne Depot).
 - **Prognose**: erwartete Kontostände der nächsten sechs Monate als Liniendiagramm und Tabelle, ab der letzten Bestandsaufnahme
   (höchstens 60 Monate).
@@ -115,7 +116,7 @@ Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit
 | PUT/DELETE | `/api/subscriptions/{id}` | |
 | GET | `/api/subscriptions/summary` | Gesamtkosten |
 | GET | `/api/months/{JJJJ-MM}?count=6` | Monatsplan und Prognose ab diesem Monat |
-| PUT | `/api/months/{JJJJ-MM}/amounts` | Gehalt, Anlage, Geld zum Ausgeben |
+| PUT/DELETE | `/api/months/{JJJJ-MM}/amounts` | Ausnahme für einen Monat: Gehalt, Anlage, Ausgaben |
 | PUT/DELETE | `/api/months/{JJJJ-MM}/balance` | Bestandsaufnahme zu Monatsbeginn |
 | GET/POST | `/api/reserves` | Rückstellungen |
 | PUT/DELETE | `/api/reserves/{id}` | |
@@ -133,7 +134,7 @@ Geldbeträge sind im Backend `BigDecimal` (2 Nachkommastellen), Simulationswerte
 budget_category (id, name, color, sort_order)
 budget_item     (id, name, amount, type, category_id → budget_category, note)
 subscription    (id, name, amount, billing_cycle, category, start_date, active, note)
-month_amounts   (id, month, onward, income, investment, spending)
+month_amounts   (id, month, income, investment, spending)
 month_balance   (id, month, main, reserves, savings, depot, distributed)
 reserve         (id, name, amount, monthly, debited, already_saved, start_month, due_month, due_date, paid_on)
 investment_plan (id, name, initial_capital, inflation_rate, allocations JSONB, phases JSONB, created_at, updated_at)

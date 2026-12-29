@@ -53,23 +53,23 @@ class MonthResourceTest {
     }
 
     @Test
-    void amountsApplyOnceOrOnward() {
-        amounts("2090-02", 3000, 600, 100, true);
-        amounts("2090-03", 3500, 0, 0, false);
-        given().get("/api/months/2090-01?count=4").then()
-                .body("income", contains(0.0f, 3000.0f, 3500.0f, 3000.0f))
-                .body("amountsOnce", contains(false, false, true, false))
-                .body("investment", contains(500.0f, 600.0f, 0.0f, 600.0f))
-                .body("spending", contains(0.0f, 100.0f, 0.0f, 100.0f));
-
-        amounts("2090-03", 4000, 500, 0, true);
+    void budgetAppliesEveryMonthExceptForExceptions() {
+        budget(3000, 600, 100);
+        amounts("2090-03", 3500, 0, 50);
         given().get("/api/months/2090-02?count=3").then()
-                .body("income", contains(3000.0f, 4000.0f, 4000.0f));
+                .body("income", contains(3000.0f, 3500.0f, 3000.0f))
+                .body("investment", contains(600.0f, 0.0f, 600.0f))
+                .body("spending", contains(100.0f, 50.0f, 100.0f))
+                .body("amountsOnce", contains(false, true, false));
+
+        given().delete("/api/months/2090-03/amounts").then().statusCode(204);
+        given().delete("/api/months/2090-03/amounts").then().statusCode(404);
+        given().get("/api/months/2090-03").then().body("[0].income", equalTo(3000.0f));
     }
 
     @Test
     void undistributedSalaryIsSpreadOverTheAccounts() {
-        amounts("2090-01", 2000, 500, 300, true);
+        budget(2000, 500, 300);
         fixedReserve(100, "2090-01");
         reserve("Steuer", 600, "2090-01", "2090-03");
         balance("2090-01", 2050, 50, false);
@@ -88,7 +88,7 @@ class MonthResourceTest {
 
     @Test
     void distributedSalaryOnlyNeedsCorrections() {
-        amounts("2090-01", 1121, 500, 240, true);
+        budget(1121, 500, 240);
         post("/api/reserves", """
                 {"name":"KV","amount":150,"alreadySaved":0,"startMonth":"2090-01","monthly":true,"debited":true}""");
         reserve("Ticket", 50, "2090-01", "2090-01");
@@ -107,7 +107,7 @@ class MonthResourceTest {
 
     @Test
     void differenceBetweenBalancesShowsWhatWasSpent() {
-        amounts("2090-01", 2000, 500, 300, true);
+        budget(2000, 500, 300);
         // Soll danach: Main 300, Sparkonto 1600 → ohne Depot 1900
         balance("2090-01", 2000, 0, false);
         // Ende Januar mit neuem Gehalt: 1900 + 2000 − 2250 − 400 = 1250 ausgegeben
@@ -121,9 +121,19 @@ class MonthResourceTest {
     }
 
     @Test
+    void budgetCountsOnlyFixedReserves() {
+        budget(1121, 500, 200);
+        fixedReserve(150, "2090-01");
+        reserve("Steuer", 90, "2090-01", "2090-03");
+        given().get("/api/budget/summary").then().statusCode(200)
+                .body("reservesMonthly", equalTo(150.0f))
+                .body("remaining", equalTo(271.0f));
+    }
+
+    @Test
     void shortfallIsReportedWhenSavingsRunOut() {
         // 600 auf Main + 400 gespart, gebraucht werden 1200 + 500
-        amounts("2090-01", 1000, 500, 1200, true);
+        budget(1000, 500, 1200);
         balance("2090-01", 600, 0, false);
         given().get("/api/months/2090-01?count=2").then()
                 .body("[0].target.savings", equalTo(0.0f))
@@ -151,10 +161,21 @@ class MonthResourceTest {
         given().get("/api/reserves").then().body("$", hasSize(0));
     }
 
-    private static void amounts(String month, int income, int investment, int spending, boolean onward) {
+    /** Allgemeiner Plan im Monatsbudget. */
+    private static void budget(int income, int investment, int spending) {
+        long savingsCategory = given().get("/api/budget/categories").then().extract().jsonPath()
+                .getLong("find { it.savings }.id");
+        post("/api/budget/items", """
+                {"name":"Gehalt","amount":%d,"type":"INCOME"}""".formatted(income));
+        post("/api/budget/items", """
+                {"name":"ETF","amount":%d,"type":"EXPENSE","categoryId":%d}""".formatted(investment, savingsCategory));
+        post("/api/budget/items", """
+                {"name":"Ausgaben","amount":%d,"type":"EXPENSE"}""".formatted(spending));
+    }
+
+    private static void amounts(String month, int income, int investment, int spending) {
         given().contentType(ContentType.JSON).body("""
-                {"income":%d,"investment":%d,"spending":%d,"onward":%b}"""
-                .formatted(income, investment, spending, onward))
+                {"income":%d,"investment":%d,"spending":%d}""".formatted(income, investment, spending))
                 .put("/api/months/" + month + "/amounts").then().statusCode(204);
     }
 

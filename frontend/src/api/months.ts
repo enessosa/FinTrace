@@ -30,7 +30,7 @@ export type StartSource = 'UNKNOWN' | 'PROJECTED' | 'MEASURED' | 'MEASURED_DISTR
 
 export interface MonthPlan {
   month: string
-  /** Gehalt, Anlage usw. gelten nur für diesen Monat */
+  /** Ausnahme nur für diesen Monat, sonst gelten die Werte aus dem Monatsbudget */
   amountsOnce: boolean
   income: number
   investment: number
@@ -39,7 +39,6 @@ export interface MonthPlan {
   plannedBefore: number | null
   spentBefore: number | null
   subscriptionsTotal: number
-  fixedTotal: number
   source: StartSource
   /** Stände mit Gehalt, vor dem Verteilen */
   start: Balances
@@ -52,14 +51,13 @@ export interface MonthPlan {
 export interface MonthAmountsInput {
   income: number
   investment: number
-  /** zum freien Ausgeben auf Main */
+  /** alles von Main außer den Abos */
   spending: number
-  /** true: ab diesem Monat, false: nur in diesem Monat */
-  onward: boolean
 }
 
 export const fetchMonthPlans = (from: string, count: number) => get<MonthPlan[]>(`/months/${from}?count=${count}`)
 export const saveMonthAmounts = (month: string, input: MonthAmountsInput) => put<void>(`/months/${month}/amounts`, input)
+export const deleteMonthAmounts = (month: string) => del(`/months/${month}/amounts`)
 
 export const saveMonthBalance = (month: string, input: Balances & { distributed: boolean }) => put<void>(`/months/${month}/balance`, input)
 export const deleteMonthBalance = (month: string) => del(`/months/${month}/balance`)

@@ -1,4 +1,4 @@
-import { Banner, Dialog, FormControl, Radio, RadioGroup, Stack } from '@primer/react'
+import { Banner, Dialog, FormControl, Stack } from '@primer/react'
 import { useState } from 'react'
 import { describeError } from '../api/client'
 import { saveMonthAmounts, type MonthPlan } from '../api/months'
@@ -15,15 +15,13 @@ function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps)
   const [income, setIncome] = useState(plan.income)
   const [investment, setInvestment] = useState(plan.investment)
   const [spending, setSpending] = useState(plan.spending)
-  // Eine Ausnahme bleibt eine Ausnahme, sonst gälte ein einmaliger Betrag plötzlich für alle Folgemonate.
-  const [onward, setOnward] = useState(!plan.amountsOnce)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
   const fields = [
     { label: `Gehalt von Ende ${formatMonth(addMonths(plan.month, -1))}`, value: income, set: setIncome },
     { label: 'Ins Depot', value: investment, set: setInvestment },
-    { label: 'Zum freien Ausgeben', value: spending, set: setSpending },
+    { label: 'Ausgaben ohne Abos', value: spending, set: setSpending },
   ]
   const invalid = fields.some((f) => Number.isNaN(f.value))
 
@@ -32,7 +30,7 @@ function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps)
     setSaving(true)
     setError(null)
     try {
-      await saveMonthAmounts(plan.month, { income, investment, spending, onward })
+      await saveMonthAmounts(plan.month, { income, investment, spending })
       onSaved()
     } catch (err) {
       setError(err)
@@ -42,7 +40,7 @@ function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps)
 
   return (
     <Dialog
-      title={`${formatMonth(plan.month)} anpassen`}
+      title={`Nur ${formatMonth(plan.month)} ändern`}
       onClose={onClose}
       footerButtons={[
         { content: 'Abbrechen', onClick: onClose },
@@ -58,17 +56,6 @@ function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps)
             {Number.isNaN(f.value) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
           </FormControl>
         ))}
-        <RadioGroup name="scope" onChange={(value) => setOnward(value === 'onward')}>
-          <RadioGroup.Label>Gilt für</RadioGroup.Label>
-          <FormControl>
-            <Radio value="onward" defaultChecked={!plan.amountsOnce} />
-            <FormControl.Label>Ab {formatMonth(plan.month)}</FormControl.Label>
-          </FormControl>
-          <FormControl>
-            <Radio value="once" defaultChecked={plan.amountsOnce} />
-            <FormControl.Label>Nur {formatMonth(plan.month)}</FormControl.Label>
-          </FormControl>
-        </RadioGroup>
       </Stack>
     </Dialog>
   )

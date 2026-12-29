@@ -3,6 +3,7 @@ import { Button, Checkbox, IconButton, Label, useConfirm } from '@primer/react'
 import { useCallback, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import {
+  deleteMonthAmounts,
   deleteReserve,
   fetchMonthPlans,
   fetchReserves,
@@ -97,7 +98,11 @@ function MonthPage() {
         <>
           <Targets plan={plan} onStocktake={() => setDialog({ kind: 'stocktake' })} />
           <div className="grid grid--two">
-            <MonthlyBox plan={plan} onEdit={() => setDialog({ kind: 'amounts' })} />
+            <MonthlyBox
+              plan={plan}
+              onEdit={() => setDialog({ kind: 'amounts' })}
+              onReset={() => run(() => deleteMonthAmounts(month))}
+            />
             <ReserveBox
               plan={plan}
               reserves={reserves.data ?? []}
@@ -225,22 +230,28 @@ function SumRow({ label, value, total = false }: { label: ReactNode; value: numb
   )
 }
 
-/** Was jeden Monat gilt. Main braucht Abos, Monatsbudget und das Geld zum Ausgeben. */
-function MonthlyBox({ plan, onEdit }: { plan: MonthPlan; onEdit: () => void }) {
+/** Aus dem Monatsbudget übernommen, für einzelne Monate änderbar. */
+function MonthlyBox({ plan, onEdit, onReset }: { plan: MonthPlan; onEdit: () => void; onReset: () => void }) {
   return (
     <Box
-      title="Monatliche Beträge"
+      title={plan.amountsOnce ? 'Nur für diesen Monat' : 'Aus dem Monatsbudget'}
       actions={
-        <Button size="small" leadingVisual={PencilIcon} onClick={onEdit}>
-          Ändern
-        </Button>
+        <>
+          {plan.amountsOnce && (
+            <Button size="small" onClick={onReset}>
+              Zurücksetzen
+            </Button>
+          )}
+          <Button size="small" leadingVisual={PencilIcon} onClick={onEdit}>
+            {plan.amountsOnce ? 'Ändern' : 'Nur diesen Monat ändern'}
+          </Button>
+        </>
       }
     >
-      <SumRow label="Gehalt" value={plan.income} />
-      <SumRow label="Ins Depot" value={plan.investment} />
-      <SumRow label="Zum freien Ausgeben" value={plan.spending} />
+      <SumRow label={<Link to="/budget">Gehalt</Link>} value={plan.income} />
+      <SumRow label={<Link to="/budget">Ins Depot</Link>} value={plan.investment} />
+      <SumRow label={<Link to="/budget">Ausgaben</Link>} value={plan.spending} />
       <SumRow label={<Link to="/abos">Abos</Link>} value={plan.subscriptionsTotal} />
-      {plan.fixedTotal > 0 && <SumRow label={<Link to="/budget">Ausgaben aus dem Monatsbudget</Link>} value={plan.fixedTotal} />}
     </Box>
   )
 }

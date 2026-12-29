@@ -42,7 +42,7 @@ public final class BudgetDtos {
         }
     }
 
-    /** Summe einer Kategorie. {@code id == null} steht für die virtuelle Kategorie „Abos“. */
+    /** Summe einer Kategorie. {@code id == null} steht für virtuelle Kategorien (Abos, Rückstellungen …). */
     public record CategoryTotal(Long id, String name, String color, boolean savings, BigDecimal amount,
             double share) {
     }
@@ -51,6 +51,7 @@ public final class BudgetDtos {
             BigDecimal totalIncome,
             BigDecimal totalExpenses,
             BigDecimal subscriptionsMonthly,
+            BigDecimal reservesMonthly,
             BigDecimal remaining,
             double savingsRate,
             double plannedShare,

@@ -24,7 +24,7 @@ export interface BudgetItem {
 export type BudgetItemInput = Omit<BudgetItem, 'id'>
 
 export interface CategoryTotal {
-  /** null = virtuelle Kategorie („Abos“ oder „Ohne Kategorie“) */
+  /** null = virtuelle Kategorie (z. B. „Abos“ oder „Rückstellungen“) */
   id: number | null
   name: string
   color: string
@@ -37,6 +37,8 @@ export interface BudgetSummary {
   totalIncome: number
   totalExpenses: number
   subscriptionsMonthly: number
+  /** feste Rücklagen aus dem Monatsplan */
+  reservesMonthly: number
   remaining: number
   savingsRate: number
   plannedShare: number

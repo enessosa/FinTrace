@@ -28,8 +28,6 @@ import java.util.function.Function;
 @ApplicationScoped
 public class MonthService {
 
-    /** Monatliche Anlage ins Depot, solange nichts anderes hinterlegt ist. */
-    static final BigDecimal DEFAULT_INVESTMENT = new BigDecimal("500.00");
     /** So lange wird eine Bestandsaufnahme höchstens hochgerechnet. */
     static final int MAX_PROJECTION_MONTHS = 60;
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
@@ -85,20 +83,16 @@ public class MonthService {
             List<Subscription> subscriptions, List<Reserve> reserves) {
         BigDecimal zero = Money.of(BigDecimal.ZERO);
         Balances previousEnd = previous == null ? null : previous.end();
-        MonthAmounts amounts = amountsFor(month);
-        BigDecimal income = amounts != null ? amounts.income
-                : sum(budget.stream().filter(i -> i.type == BudgetItemType.INCOME).toList(), i -> i.amount);
-        BigDecimal investment = amounts != null ? amounts.investment : DEFAULT_INVESTMENT;
-        BigDecimal spending = amounts != null ? amounts.spending : zero;
-
-        // ---- Bedarf auf Main: Abos, feste Ausgaben und Geld zum Ausgeben
-        // Spar-Kategorien fehlen absichtlich: Depot und Sparkonto stehen schon im Plan.
-        BigDecimal fixed = sum(budget.stream()
-                .filter(i -> i.type == BudgetItemType.EXPENSE && (i.category == null || !i.category.savings))
-                .toList(), i -> i.amount);
+        // ---- Allgemeiner Plan aus dem Monatsbudget, außer es gibt für den Monat eine Ausnahme
+        MonthAmounts once = MonthAmounts.find("month", month.atDay(1)).firstResult();
+        BigDecimal income = once != null ? once.income : sum(budget, i -> i.type == BudgetItemType.INCOME ? i.amount : zero);
+        // Spar-Kategorien gehen ins Depot, alles andere wird von Main ausgegeben.
+        BigDecimal investment = once != null ? once.investment : sum(budget, i -> isSaving(i) ? i.amount : zero);
+        BigDecimal spending = once != null ? once.spending
+                : sum(budget, i -> i.type == BudgetItemType.EXPENSE && !isSaving(i) ? i.amount : zero);
         BigDecimal charges = sum(subscriptions.stream().flatMap(s -> s.chargesIn(month).stream()).toList(),
                 Charge::amount);
-        BigDecimal mainTarget = charges.add(fixed).add(spending);
+        BigDecimal mainTarget = charges.add(spending);
 
         // ---- Ausgangslage
         MonthBalance measured = MonthBalance.find("month", month.atDay(1)).firstResult();
@@ -135,10 +129,10 @@ public class MonthService {
 
         // Bei verteiltem Gehalt ist die Anlage schon im Depot und fehlt deshalb auf den anderen Konten.
         BigDecimal toDepotBefore = distributed ? investment : zero;
-        MonthPlan plan = new MonthPlan(month, amounts != null && !amounts.onward, income, investment,
+        MonthPlan plan = new MonthPlan(month, once != null, income, investment,
                 spending, previous == null ? null : previous.planned(),
                 measured == null || previous == null || !previous.sinceMeasured() ? null
-                        : spent(previous.plan().target(), start, income, toDepotBefore), charges, fixed, source, start, target,
+                        : spent(previous.plan().target(), start, income, toDepotBefore), charges, source, start, target,
                 shortfall, reserveMonths);
         // Am Monatsende ist alles ausgegeben, was für den Monat auf Main lag.
         Balances end = source == StartSource.UNKNOWN ? null
@@ -147,31 +141,28 @@ public class MonthService {
         return new Projection(plan, end);
     }
 
-    /** Ausnahme für genau diesen Monat, sonst der letzte ab einem früheren Monat gültige Stand. */
-    private static MonthAmounts amountsFor(YearMonth month) {
-        LocalDate day = month.atDay(1);
-        MonthAmounts once = MonthAmounts.find("month = ?1 and onward = false", day).firstResult();
-        return once != null ? once
-                : MonthAmounts.find("month <= ?1 and onward = true order by month desc", day).firstResult();
+    private static boolean isSaving(BudgetItem i) {
+        return i.type == BudgetItemType.EXPENSE && i.category != null && i.category.savings;
     }
 
     @Transactional
     public void saveAmounts(YearMonth month, AmountsRequest request) {
-        LocalDate day = month.atDay(1);
-        if (request.onward()) {
-            // sonst würde eine alte Ausnahme den neuen Stand in diesem Monat verdecken
-            MonthAmounts.delete("month = ?1 and onward = false", day);
-        }
-        MonthAmounts a = MonthAmounts.find("month = ?1 and onward = ?2", day, request.onward()).firstResult();
+        MonthAmounts a = MonthAmounts.find("month", month.atDay(1)).firstResult();
         if (a == null) {
             a = new MonthAmounts();
         }
-        a.month = day;
-        a.onward = request.onward();
+        a.month = month.atDay(1);
         a.income = Money.of(request.income());
         a.investment = Money.of(request.investment());
         a.spending = Money.of(request.spending());
         a.persist();
+    }
+
+    @Transactional
+    public void deleteAmounts(YearMonth month) {
+        if (MonthAmounts.delete("month", month.atDay(1)) == 0) {
+            throw new ApiException(404, "Keine Ausnahme für " + month);
+        }
     }
 
     // ---- Bestandsaufnahme -------------------------------------------------------------------

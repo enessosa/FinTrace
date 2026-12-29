@@ -18,8 +18,7 @@ public final class MonthDtos {
     public record AmountsRequest(
             @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal income,
             @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal investment,
-            @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal spending,
-            boolean onward) {
+            @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal spending) {
     }
 
     public record BalanceRequest(
@@ -75,7 +74,7 @@ public final class MonthDtos {
     /**
      * Plan für einen Monat. Das Gehalt kommt am Ende des Vormonats und wird dann von Main aus verteilt.
      *
-     * @param amountsOnce     Gehalt, Anlage usw. sind eine Ausnahme nur für diesen Monat
+     * @param amountsOnce     Gehalt, Anlage und Ausgaben sind eine Ausnahme nur für diesen Monat, sonst aus dem Monatsbudget
      * @param plannedBefore   im Vormonat zum Ausgeben eingeplant: Main und fällige Rückstellungen
      * @param spentBefore     im Vormonat tatsächlich ausgegeben: Differenz der Bestandsaufnahmen, {@code null}
      *                        wenn eine von beiden fehlt
@@ -93,7 +92,6 @@ public final class MonthDtos {
             BigDecimal plannedBefore,
             BigDecimal spentBefore,
             BigDecimal subscriptionsTotal,
-            BigDecimal fixedTotal,
             StartSource source,
             Balances start,
             Balances target,

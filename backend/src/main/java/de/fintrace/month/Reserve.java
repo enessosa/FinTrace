@@ -58,6 +58,12 @@ public class Reserve extends PanacheEntityBase {
     @Column(name = "paid_on")
     public LocalDate paidOn;
 
+    /** Summe aller festen Rücklagen pro Monat. */
+    public static BigDecimal monthlyTotal() {
+        return Money.of(Reserve.<Reserve>list("monthly", true).stream().map(r -> r.amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+    }
+
     /**
      * Betrag, der am Monatsanfang auf dem Konto sein muss.
      *

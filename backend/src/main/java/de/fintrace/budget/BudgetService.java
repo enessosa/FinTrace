@@ -8,6 +8,7 @@ import de.fintrace.budget.BudgetDtos.ItemResponse;
 import de.fintrace.budget.BudgetDtos.Summary;
 import de.fintrace.common.ApiException;
 import de.fintrace.common.Money;
+import de.fintrace.month.Reserve;
 import de.fintrace.subscription.SubscriptionService;
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -23,6 +24,8 @@ public class BudgetService {
 
     static final String SUBSCRIPTIONS_CATEGORY = "Abos";
     static final String SUBSCRIPTIONS_COLOR = "#ec4647";
+    static final String RESERVES_CATEGORY = "Rückstellungen";
+    static final String RESERVES_COLOR = "#8a2f6b";
     static final String UNCATEGORIZED = "Ohne Kategorie";
     static final String UNCATEGORIZED_COLOR = "#8c959f";
 
@@ -97,6 +100,7 @@ public class BudgetService {
 
     // ---- Zusammenfassung --------------------------------------------------------------------
 
+    /** Allgemeiner Plan für jeden Monat: Von den Rückstellungen zählen nur die festen, nicht die mit Fälligkeit. */
     @Transactional
     public Summary summary() {
         List<BudgetItem> items = BudgetItem.listAll();
@@ -123,7 +127,8 @@ public class BudgetService {
         }
 
         BigDecimal subs = subscriptions.monthlyTotal();
-        BigDecimal expenses = perCategory.values().stream().reduce(uncategorized.add(subs), BigDecimal::add);
+        BigDecimal reserves = Reserve.monthlyTotal();
+        BigDecimal expenses = perCategory.values().stream().reduce(uncategorized.add(subs).add(reserves), BigDecimal::add);
 
         List<CategoryTotal> totals = new ArrayList<>();
         for (BudgetCategory c : categories) {
@@ -134,11 +139,15 @@ public class BudgetService {
             totals.add(new CategoryTotal(null, UNCATEGORIZED, UNCATEGORIZED_COLOR, false, uncategorized,
                     Money.percent(uncategorized, expenses)));
         }
+        if (reserves.signum() > 0) {
+            totals.add(new CategoryTotal(null, RESERVES_CATEGORY, RESERVES_COLOR, false, reserves,
+                    Money.percent(reserves, expenses)));
+        }
         totals.add(new CategoryTotal(null, SUBSCRIPTIONS_CATEGORY, SUBSCRIPTIONS_COLOR, false, subs,
                 Money.percent(subs, expenses)));
 
         BigDecimal remaining = income.subtract(expenses);
-        return new Summary(Money.of(income), Money.of(expenses), subs, Money.of(remaining),
+        return new Summary(Money.of(income), Money.of(expenses), subs, reserves, Money.of(remaining),
                 Money.percent(savings, income), Money.percent(expenses, income), totals);
     }
 
