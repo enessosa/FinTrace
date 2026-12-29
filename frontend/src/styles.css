@@ -7,6 +7,12 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
+html[data-color-mode='light'] {
+  color-scheme: light;
+}
+html[data-color-mode='dark'] {
+  color-scheme: dark;
+}
 body {
   margin: 0;
   font-family: var(--fontStack-system);
@@ -40,6 +46,7 @@ body {
   color: var(--fgColor-default);
 }
 .app-header__crumbs {
+  flex: 1;
   font-size: var(--text-title-size-small);
   color: var(--fgColor-default);
 }
@@ -557,8 +564,15 @@ body {
   --series-4: #f2a600;
   --series-5: #8a2f6b;
 }
+html[data-color-mode='dark'] {
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a383;
+  --series-4: #c98a00;
+  --series-5: #b0408a;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  html[data-color-mode='auto'] {
     --series-1: #338ced;
     --series-2: #e76624;
     --series-3: #00a383;

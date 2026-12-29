@@ -15,7 +15,7 @@ vi.mock('../api/months', async (original) => ({
   saveMonthBalance: vi.fn(() => Promise.resolve()),
 }))
 
-const month = planningMonth()
+const month = planningMonth(20)
 
 const unknown: MonthPlan = {
   month, amountsOnce: false, income: 2500, investment: 500, spending: 300, plannedBefore: null, spentBefore: null,

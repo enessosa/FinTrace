@@ -23,6 +23,7 @@ import StatCard from '../components/StatCard'
 import StocktakeDialog from '../components/StocktakeDialog'
 import { formatEuro } from '../lib/format'
 import { addMonths, formatDay, formatMonth, planningMonth, today } from '../lib/month'
+import { useSettings } from '../lib/settings'
 import { isOverdue } from '../lib/todos'
 import { useApi } from '../lib/useApi'
 
@@ -43,7 +44,8 @@ type DialogState =
 const cents = (value: number) => Math.round(value * 100) / 100
 
 function MonthPage() {
-  const [month, setMonth] = useState(() => planningMonth())
+  const { settings } = useSettings()
+  const [month, setMonth] = useState(() => planningMonth(settings.planningDay))
   const [range, setRange] = useState(RANGES[0].months)
   const loadPlans = useCallback(() => fetchMonthPlans(month, range), [month, range])
   const plans = useApi(loadPlans)

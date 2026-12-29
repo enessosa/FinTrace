@@ -11,6 +11,7 @@ import PageHead from '../components/PageHead'
 import StatCard from '../components/StatCard'
 import { formatEuro, formatPercent } from '../lib/format'
 import { formatDay, formatMonth } from '../lib/month'
+import { useSettings } from '../lib/settings'
 import { isStale } from '../lib/todos'
 import { useApi } from '../lib/useApi'
 
@@ -168,6 +169,7 @@ interface AssetBoxProps {
 }
 
 function AssetBox({ title, add, empty, items, onAdd, onEdit, onDelete }: AssetBoxProps) {
+  const { staleMonths } = useSettings().settings
   return (
     <Box
       title={title}
@@ -181,7 +183,7 @@ function AssetBox({ title, add, empty, items, onAdd, onEdit, onDelete }: AssetBo
       {items.map((a) => (
         <div className="box__row" key={a.id}>
           <span className="grow">
-            {a.name} {isStale(a) && <Label variant="attention">Wert prüfen</Label>}
+            {a.name} {isStale(a, staleMonths) && <Label variant="attention">Wert prüfen</Label>}
             <div className="muted small">
               {a.purchasePrice !== null && <>Gekauft für {formatEuro(a.purchasePrice)} · <Change items={[a]} /> · </>}
               Stand {formatDay(a.valuedOn)}

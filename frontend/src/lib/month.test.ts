@@ -9,8 +9,8 @@ describe('month', () => {
   })
 
   it('plans the next month once the salary is due', () => {
-    expect(planningMonth(new Date(2026, 11, 19))).toBe('2026-12')
-    expect(planningMonth(new Date(2026, 11, 29))).toBe('2027-01')
+    expect(planningMonth(20, new Date(2026, 11, 19))).toBe('2026-12')
+    expect(planningMonth(20, new Date(2026, 11, 29))).toBe('2027-01')
   })
 
   it('counts both ends', () => {

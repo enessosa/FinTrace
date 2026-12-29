@@ -1,6 +1,7 @@
-import { CalendarIcon, CreditCardIcon, GraphIcon, HomeIcon, ListUnorderedIcon, PackageIcon, PulseIcon } from '@primer/octicons-react'
-import { UnderlineNav } from '@primer/react'
+import { CalendarIcon, CreditCardIcon, GearIcon, GraphIcon, HomeIcon, ListUnorderedIcon, PackageIcon, PulseIcon } from '@primer/octicons-react'
+import { IconButton, UnderlineNav } from '@primer/react'
 import { Link, Outlet, useLocation } from 'react-router'
+import SettingsProvider from '../components/SettingsProvider'
 
 const NAV = [
   { to: '/', label: 'Übersicht', icon: HomeIcon },
@@ -11,9 +12,11 @@ const NAV = [
   { to: '/werte', label: 'Wertaufnahme', icon: PackageIcon },
 ] as const
 
+const SETTINGS = { to: '/einstellungen', label: 'Einstellungen' } as const
+
 function AppLayout() {
   const { pathname } = useLocation()
-  const current = NAV.find((item) => item.to === pathname)
+  const current = [...NAV, SETTINGS].find((item) => item.to === pathname)
 
   return (
     <div className="app-shell">
@@ -26,6 +29,14 @@ function AppLayout() {
             <Link to="/"><strong>FinTrace</strong></Link>
             {current && current.to !== '/' && <span className="muted"> / {current.label}</span>}
           </nav>
+          <IconButton
+            as={Link}
+            to={SETTINGS.to}
+            icon={GearIcon}
+            variant="invisible"
+            aria-label={SETTINGS.label}
+            aria-current={pathname === SETTINGS.to ? 'page' : undefined}
+          />
         </div>
         <div className="app-header__nav">
           <UnderlineNav aria-label="Hauptnavigation">
@@ -44,7 +55,9 @@ function AppLayout() {
         </div>
       </header>
       <main className="app-main">
-        <Outlet />
+        <SettingsProvider>
+          <Outlet />
+        </SettingsProvider>
       </main>
       <footer className="app-footer">
         FinTrace · Planungswerkzeug, keine Anlageberatung. Simulationen beruhen auf vereinfachten Annahmen.

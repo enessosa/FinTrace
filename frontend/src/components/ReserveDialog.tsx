@@ -98,7 +98,7 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
           <FormControl>
             <FormControl.Label>Abbuchungstag (optional)</FormControl.Label>
             <TextInput inputMode="numeric" value={debitDay} placeholder="z. B. 15" onChange={(e) => setDebitDay(e.target.value.trim())} />
-            <FormControl.Caption>Am Tag vorher erinnert FinTrace ans Überweisen auf Main.</FormControl.Caption>
+            <FormControl.Caption>Vorher erinnert FinTrace daran, das Geld auf Main zu überweisen.</FormControl.Caption>
             {!dayValid && <FormControl.Validation variant="error">Bitte einen Tag von 1 bis 31 eingeben.</FormControl.Validation>}
           </FormControl>
         )}

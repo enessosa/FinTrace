@@ -1,4 +1,5 @@
 import { AlertIcon, CheckCircleIcon, ChevronRightIcon } from '@primer/octicons-react'
+import { useCallback } from 'react'
 import { Link } from 'react-router'
 import { fetchBalanceSheet } from '../api/assets'
 import { fetchBudgetSummary } from '../api/budget'
@@ -12,13 +13,15 @@ import PageHead from '../components/PageHead'
 import StatCard from '../components/StatCard'
 import { formatEuro, formatPercent } from '../lib/format'
 import { formatMonth, planningMonth } from '../lib/month'
+import { useSettings } from '../lib/settings'
 import { buildTodos, type Todo } from '../lib/todos'
 import { useApi } from '../lib/useApi'
 
-/** Ein Jahr, Anfang und Ende mitgezählt. */
-const fetchYear = () => fetchMonthPlans(planningMonth(), 13)
-
 function OverviewPage() {
+  const { settings } = useSettings()
+  const month = planningMonth(settings.planningDay)
+  // ein Jahr, Anfang und Ende mitgezählt
+  const fetchYear = useCallback(() => fetchMonthPlans(month, 13), [month])
   const sheet = useApi(fetchBalanceSheet)
   const plans = useApi(fetchYear)
   const reserves = useApi(fetchReserves)
@@ -30,7 +33,7 @@ function OverviewPage() {
   const plan = plans.data?.[0]
   const forecast = (plans.data ?? []).filter((p) => p.source !== 'UNKNOWN')
   const inOneYear = forecast.at(-1)
-  const todos = plan && reserves.data && s ? buildTodos(plan, reserves.data, s.items) : undefined
+  const todos = plan && reserves.data && s ? buildTodos(plan, reserves.data, s.items, settings) : undefined
 
   return (
     <>

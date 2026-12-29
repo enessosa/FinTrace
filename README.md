@@ -21,6 +21,7 @@ ETF-Sparpläne simulieren und Abos im Blick behalten. FinTrace ist ein **Planung
 | 4 | **Monatsplan** | Soll-Stand je Konto am Monatsanfang, Rückstellungen, Prognose (Main, Rückstellungen, Sparkonto, Depot) |
 | 5 | **Abos** | Alle Abos mit beliebigem Abrechnungszyklus (wöchentlich … jährlich) erfassen und die Gesamtkosten pro Monat/Jahr sehen |
 | 6 | **Wertaufnahme** | Sachwerte und Schulden erfassen, Bilanz mit Reinvermögen |
+| 7 | **Einstellungen** (Zahnrad) | Benachrichtigungen, Planung, Hell/Dunkel |
 
 **Nicht-Ziele:** Bank-Import, Mehrbenutzer/Login, Steuerberechnung (Abgeltungssteuer, Vorabpauschale), Echtzeit-Kurse.
 
@@ -97,10 +98,10 @@ Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit
 - **Rückstellungen** = genau die Summe, die alle Posten am Monatsanfang brauchen. Ein Posten mit Fälligkeit wird
   gleichmäßig bis einschließlich Fälligkeitsmonat angespart. Eine feste Rücklage wird entweder jeden Monat abgebucht
   oder sammelt sich an. Liegt mehr auf dem Konto, geht der Überschuss aufs Sparkonto.
-- **Erinnerung**: Das Rückstellungskonto ist ein Sparkonto, abgebucht wird von Main. Am Tag vor einer Abbuchung
+- **Erinnerung**: Das Rückstellungskonto ist ein Sparkonto, abgebucht wird von Main. Vor einer Abbuchung
   (Abbuchungstag einer festen Rücklage oder genaues Fälligkeitsdatum) kommt deshalb eine Nachricht über
   [ntfy](https://ntfy.sh), den Betrag auf Main zu überweisen, und die Übersicht zeigt es unter „Zu tun“.
-  Geprüft wird stündlich von 9 bis 20 Uhr, jede Abbuchung wird einmal gemeldet. Einstellungen: `deploy/.env.example`.
+  Einrichtung von ntfy: `deploy/.env.example`, alles Weitere unter Einstellungen (1.4c).
 - **Depot** = Stand + Spar-Kategorien aus dem Monatsbudget. **Sparkonto** = alles, was die anderen Konten nicht brauchen.
 - **Gehalt, Anlage, Ausgaben** kommen aus dem Monatsbudget und lassen sich für einen einzelnen Monat ändern.
 - **Ausgegeben** wird nicht einzeln erfasst, sondern ergibt sich aus zwei aufeinanderfolgenden Bestandsaufnahmen (ohne Depot).
@@ -116,6 +117,14 @@ Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit
   Nach sechs Monaten erscheint „Wert prüfen“. **Schulden** haben nur den offenen Betrag.
 - **Bilanz**: Konten (letzte Bestandsaufnahme) + Sachwerte = Schulden + Rückstellungen (Bedarf) + **Reinvermögen**.
 - **Davon verfügbar** = Reinvermögen ohne „Verkauf nie“.
+
+### 1.4c Sicht „Einstellungen“
+
+- **Benachrichtigungen** über ntfy: vor Abbuchungen (Standard: 1 Tag) und am Monatsende, wenn die Kontostände für den
+  nächsten Monat noch fehlen (Standard: letzter Tag), dazu Uhrzeit und Testnachricht. Geprüft wird stündlich von der
+  eingestellten Uhrzeit bis 21 Uhr, jede Erinnerung kommt einmal; ein fehlgeschlagener Versand wird wiederholt.
+- **Planung**: Tag, ab dem der nächste Monat geplant wird, Vorlauf für „Zu tun“, Alter von Marktpreisen.
+- **Hell/Dunkel** liegt im Browser und gilt pro Gerät, alles andere in der Datenbank.
 
 ### 1.5 REST-API
 
@@ -137,6 +146,9 @@ Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit
 | GET | `/api/balance-sheet` | Bilanz mit allen Sachwerten und Schulden |
 | POST | `/api/assets` | Sachwert oder Schuld anlegen |
 | PUT/DELETE | `/api/assets/{id}` | |
+| GET/PUT | `/api/settings` | Einstellungen |
+| GET | `/api/notifications` | Ist ntfy eingerichtet? |
+| POST | `/api/notifications/test` | Testnachricht verschicken |
 | GET | `/api/etfs` | ETF-Katalog |
 | GET/POST | `/api/investment-plans` | Sparpläne |
 | GET/PUT/DELETE | `/api/investment-plans/{id}` | |
@@ -156,6 +168,8 @@ month_balance   (id, month, main, reserves, savings, depot, distributed)
 reserve         (id, name, amount, monthly, debited, debit_day, already_saved, start_month, due_month, due_date, paid_on,
                  reminded_for)
 asset           (id, name, kind, purchase_price, market_value, valued_on, note)
+settings        (eine Zeile: debit_reminder, debit_days_before, balance_reminder, balance_days_before, reminder_hour,
+                 planning_day, due_soon_days, stale_months, balance_reminded_for)
 investment_plan (id, name, initial_capital, inflation_rate, allocations JSONB, phases JSONB, created_at, updated_at)
 ```
 
@@ -169,7 +183,7 @@ Browser ──► nginx (Frontend-Container, :80)
 
 ```
 FinTrace/
-├── backend/            Quarkus (budget/, month/, reminder/, subscription/, investment/ Pakete)
+├── backend/            Quarkus (budget/, month/, reminder/, settings/, subscription/, investment/ Pakete)
 ├── frontend/           React + Vite + Primer
 ├── deploy/             compose.yaml + .env-Vorlage + Runner-Setup für den Heimserver
 ├── docker-compose.yml  Lokaler Start aus den Quellen

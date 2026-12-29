@@ -13,11 +13,9 @@ export function currentMonth(now = new Date()): string {
   return today(now).slice(0, 7)
 }
 
-const SALARY_DAY = 20
-
-/** Monat, der gerade geplant wird: Ende des Monats kommt das Gehalt für den nächsten. */
-export function planningMonth(now = new Date()): string {
-  return addMonths(currentMonth(now), now.getDate() >= SALARY_DAY ? 1 : 0)
+/** Monat, der gerade geplant wird: Ende des Monats kommt das Gehalt für den nächsten. `planningDay` steht in den Einstellungen. */
+export function planningMonth(planningDay: number, now = new Date()): string {
+  return addMonths(currentMonth(now), now.getDate() >= planningDay ? 1 : 0)
 }
 
 export function addMonths(month: string, delta: number): string {

@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Asset } from '../api/assets'
 import type { MonthPlan, Reserve } from '../api/months'
-import { buildTodos } from './todos'
+import { DEFAULT_SETTINGS } from '../api/settings'
+import { buildTodos as build } from './todos'
+
+const buildTodos = (...[plan, reserves, assets]: [MonthPlan, Reserve[], Asset[]]) => build(plan, reserves, assets, DEFAULT_SETTINGS)
 
 const plan: MonthPlan = {
   month: '2027-01', amountsOnce: false, income: 1121, investment: 500, spending: 200, plannedBefore: null, spentBefore: null,
