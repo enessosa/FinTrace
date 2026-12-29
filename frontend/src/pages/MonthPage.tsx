@@ -15,6 +15,7 @@ import {
 } from '../api/months'
 import Box from '../components/Box'
 import ErrorBanner from '../components/ErrorBanner'
+import ForecastChart from '../components/ForecastChart'
 import Loading from '../components/Loading'
 import MonthAmountsDialog from '../components/MonthAmountsDialog'
 import MonthEntryDialog from '../components/MonthEntryDialog'
@@ -322,6 +323,9 @@ function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => vo
 function Forecast({ plans, onSelect }: { plans: MonthPlan[]; onSelect: (month: string) => void }) {
   return (
     <Box title="Prognose für die nächsten Monate">
+      <div className="box__body">
+        <ForecastChart plans={plans} />
+      </div>
       <div className="table-scroll">
         <table className="table">
           <thead>
@@ -333,6 +337,7 @@ function Forecast({ plans, onSelect }: { plans: MonthPlan[]; onSelect: (month: s
               <th className="num">Auf Rückstellungen</th>
               <th className="num">Soll-Stand Rückstellungen</th>
               <th className="num">Aufs Sparkonto</th>
+              <th className="num">Ins Depot</th>
             </tr>
           </thead>
           <tbody>
@@ -349,6 +354,7 @@ function Forecast({ plans, onSelect }: { plans: MonthPlan[]; onSelect: (month: s
                 <td className="num">{formatEuro(p.reserves)}</td>
                 <td className="num">{formatEuro(p.reservesBalance)}</td>
                 <td className="num">{formatEuro(p.savings)}</td>
+                <td className="num">{formatEuro(p.investment)}</td>
               </tr>
             ))}
           </tbody>

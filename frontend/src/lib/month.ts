@@ -1,4 +1,5 @@
 const monthLong = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' })
+const monthShort = new Intl.DateTimeFormat('de-DE', { month: 'short', year: '2-digit' })
 const dayShort = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -28,6 +29,12 @@ export function monthsInclusive(from: string, to: string): number {
 export function formatMonth(month: string): string {
   const [year, m] = month.split('-').map(Number)
   return monthLong.format(new Date(year, m - 1, 1))
+}
+
+/** Kurzform für Achsen, z. B. „Dez. 26“. */
+export function formatMonthShort(month: string): string {
+  const [year, m] = month.split('-').map(Number)
+  return monthShort.format(new Date(year, m - 1, 1))
 }
 
 export function formatDay(date: string): string {

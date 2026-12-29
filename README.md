@@ -99,6 +99,7 @@ bleibt auf Main − (Abos + feste Ausgaben + Posten des Monats) = frei
 - **Rückstellung**: Betrag und Fälligkeitsmonat (optional Datum). Der fehlende Betrag wird gleichmäßig auf die Monate
   vom Start bis einschließlich Fälligkeitsmonat verteilt. Bis sie als bezahlt markiert ist, bleibt überfälliges Geld im Soll-Stand.
 - **Abos** zählen in dem Monat, in dem sie laut Startdatum abgebucht werden, ohne Startdatum mit dem Monatsdurchschnitt.
+- **Prognose**: sechs Monate als gestapelte Säulen (Verteilung der Einnahmen auf die Konten) und als Tabelle.
 - **Feste Ausgaben** kommen aus dem Monatsbudget. Spar-Kategorien zählen nicht mit, weil Anlage und Sparen schon
   in der Rechnung stehen. Änderungen an Budget und Abos wirken auch auf vergangene Monate.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMonths, currentMonth, formatDay, formatMonth, monthsInclusive } from './month'
+import { addMonths, currentMonth, formatDay, formatMonth, formatMonthShort, monthsInclusive } from './month'
 
 describe('month', () => {
   it('adds months across year boundaries', () => {
@@ -16,6 +16,7 @@ describe('month', () => {
   it('uses local time and German formats', () => {
     expect(currentMonth(new Date(2027, 0, 1, 0, 5))).toBe('2027-01')
     expect(formatMonth('2027-03')).toBe('März 2027')
+    expect(formatMonthShort('2026-12')).toBe('Dez. 26')
     expect(formatDay('2027-03-05')).toBe('05.03.2027')
   })
 })
