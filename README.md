@@ -20,6 +20,7 @@ ETF-Sparpläne simulieren und Abos im Blick behalten. FinTrace ist ein **Planung
 | 3 | **Sparplan** | ETFs aus einer Liste bekannter ETFs auswählen und gewichten, monatliche Raten in **Phasen** planen (z. B. 10 Jahre 500 €, dann 10 Jahre 1.000 €) und die Entwicklung simulieren |
 | 4 | **Monatsplan** | Soll-Stand je Konto am Monatsanfang, Rückstellungen, Prognose (Main, Rückstellungen, Sparkonto, Depot) |
 | 5 | **Abos** | Alle Abos mit beliebigem Abrechnungszyklus (wöchentlich … jährlich) erfassen und die Gesamtkosten pro Monat/Jahr sehen |
+| 6 | **Wertaufnahme** | Sachwerte und Schulden erfassen, Bilanz mit Reinvermögen |
 
 **Nicht-Ziele:** Bank-Import, Mehrbenutzer/Login, Steuerberechnung (Abgeltungssteuer, Vorabpauschale), Echtzeit-Kurse.
 
@@ -105,6 +106,13 @@ Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit
   zuletzt angelegten Sparplans. Dessen Raten und Phasen zählen hier nicht. Ohne Sparplan nur die Einzahlungen.
 - Abos zählen in dem Monat, in dem sie laut Startdatum abgebucht werden, ohne Startdatum mit dem Monatsdurchschnitt.
 
+### 1.4b Sicht „Wertaufnahme“
+
+- **Sachwerte** in zwei Gruppen, „Verkauf möglich“ und „Verkauf nie“: Kaufpreis (optional), Marktpreis, Stand vom, Notiz.
+  Nach sechs Monaten erscheint „Wert prüfen“. **Schulden** haben nur den offenen Betrag.
+- **Bilanz**: Konten (letzte Bestandsaufnahme) + Sachwerte = Schulden + Rückstellungen (Bedarf) + **Reinvermögen**.
+- **Davon verfügbar** = Reinvermögen ohne „Verkauf nie“.
+
 ### 1.5 REST-API
 
 | Methode | Pfad | Beschreibung |
@@ -122,6 +130,9 @@ Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit
 | PUT/DELETE | `/api/months/{JJJJ-MM}/balance` | Bestandsaufnahme zu Monatsbeginn |
 | GET/POST | `/api/reserves` | Rückstellungen |
 | PUT/DELETE | `/api/reserves/{id}` | |
+| GET | `/api/balance-sheet` | Bilanz mit allen Sachwerten und Schulden |
+| POST | `/api/assets` | Sachwert oder Schuld anlegen |
+| PUT/DELETE | `/api/assets/{id}` | |
 | GET | `/api/etfs` | ETF-Katalog |
 | GET/POST | `/api/investment-plans` | Sparpläne |
 | GET/PUT/DELETE | `/api/investment-plans/{id}` | |
@@ -139,6 +150,7 @@ subscription    (id, name, amount, billing_cycle, category, start_date, active, 
 month_amounts   (id, month, income, investment, spending)
 month_balance   (id, month, main, reserves, savings, depot, distributed)
 reserve         (id, name, amount, monthly, debited, already_saved, start_month, due_month, due_date, paid_on)
+asset           (id, name, kind, purchase_price, market_value, valued_on, note)
 investment_plan (id, name, initial_capital, inflation_rate, allocations JSONB, phases JSONB, created_at, updated_at)
 ```
 

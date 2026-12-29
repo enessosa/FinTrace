@@ -1,6 +1,7 @@
 import { BaseStyles, ThemeProvider } from '@primer/react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import AppLayout from './layout/AppLayout'
+import AssetsPage from './pages/AssetsPage'
 import BudgetPage from './pages/BudgetPage'
 import InvestmentPage from './pages/InvestmentPage'
 import MonthPage from './pages/MonthPage'
@@ -20,6 +21,7 @@ function App() {
               <Route path="/budget" element={<BudgetPage />} />
               <Route path="/sparplan" element={<InvestmentPage />} />
               <Route path="/abos" element={<SubscriptionsPage />} />
+              <Route path="/werte" element={<AssetsPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Routes>
