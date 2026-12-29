@@ -59,6 +59,9 @@ class MonthResourceTest {
                 .body("[0].mainOpen", equalTo(150.0f))
                 .body("[0].free", equalTo(900.0f))
                 .body("[0].entries.name", contains("TÜV", "Friseur"))
+                .body("[0].mainTarget", equalTo(900.0f))
+                // im Fälligkeitsmonat muss alles da sein, danach nichts mehr
+                .body("reservesNeeded", contains(200.0f, 400.0f, 600.0f, 0.0f))
                 .body("reservesBalance", contains(200.0f, 400.0f, 0.0f, 0.0f))
                 .body("reservesPayout", contains(0.0f, 0.0f, 600.0f, 0.0f))
                 .body("[3].reserves", equalTo(0.0f));

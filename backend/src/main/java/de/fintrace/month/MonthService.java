@@ -91,11 +91,12 @@ public class MonthService {
 
         YearMonth current = YearMonth.now(ZONE);
         List<ReserveMonth> reserveMonths = reserves.stream()
-                .map(r -> new ReserveMonth(r.id, r.contributionIn(month), r.balanceAtEndOf(month, current)))
+                .map(r -> new ReserveMonth(r.id, r.contributionIn(month),
+                        r.neededIn(month, current), r.balanceAtEndOf(month, current)))
                 .toList();
         BigDecimal reservesPlanned = sum(reserveMonths, ReserveMonth::contribution);
         BigDecimal reservesBalance = sum(reserveMonths, ReserveMonth::balance);
-        BigDecimal reservesNeeded = sum(reserves, r -> r.neededIn(month, current));
+        BigDecimal reservesNeeded = sum(reserveMonths, ReserveMonth::needed);
         BigDecimal payout = reservesNeeded.subtract(reservesBalance);
         // Mit bekanntem Kontostand nur auffüllen, was wirklich fehlt.
         BigDecimal reserveTotal = start == null ? reservesPlanned : missing(reservesNeeded, start.reserves());
@@ -115,9 +116,9 @@ public class MonthService {
         BigDecimal open = sum(expenses.stream().filter(e -> !e.done).toList(), e -> e.amount);
 
         return new MonthPlan(month, amounts != null && !amounts.onward, income, extraIncome, investment, reserveTotal, reservesPlanned, rest, savings,
-                mainNeeded, spending, mainFromIncome, rest.subtract(savings).subtract(mainFromIncome), open, free,
-                subscriptionsTotal, fixedTotal, entriesTotal, reservesBalance, payout, start, end, charges, fixed,
-                entries.stream().map(EntryResponse::of).toList(), reserveMonths);
+                mainNeeded, spending, mainTarget, mainFromIncome, rest.subtract(savings).subtract(mainFromIncome), open, free,
+                subscriptionsTotal, fixedTotal, entriesTotal, reservesNeeded, reservesBalance, payout, start, end,
+                charges, fixed, entries.stream().map(EntryResponse::of).toList(), reserveMonths);
     }
 
     /** Ausnahme für genau diesen Monat, sonst der letzte ab einem früheren Monat gültige Stand. */

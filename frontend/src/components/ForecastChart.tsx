@@ -1,18 +1,12 @@
-import { Bar, BarChart, BarStack, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { MonthPlan } from '../api/months'
 import { formatEuro } from '../lib/format'
 import { formatMonth, formatMonthShort } from '../lib/month'
 
-type SeriesKey = 'mainFromIncome' | 'incomeLeft' | 'reserves' | 'savings' | 'investment'
-
-/** Reihenfolge = Stapel von unten nach oben. */
-const SERIES: { key: SeriesKey; label: string; color: string }[] = [
-  { key: 'mainFromIncome', label: 'Main', color: 'var(--series-1)' },
-  { key: 'incomeLeft', label: 'Noch zu verteilen', color: 'var(--series-2)' },
-  { key: 'reserves', label: 'Rückstellungen', color: 'var(--series-3)' },
-  { key: 'savings', label: 'Sparkonto', color: 'var(--series-4)' },
-  { key: 'investment', label: 'Depot', color: 'var(--series-5)' },
-]
+const SERIES = [
+  { key: 'mainTarget', label: 'Main', color: 'var(--series-1)' },
+  { key: 'reservesNeeded', label: 'Rückstellungen', color: 'var(--series-3)' },
+] as const
 
 interface TooltipProps {
   active?: boolean
@@ -24,8 +18,8 @@ function ForecastTooltip({ active, payload }: TooltipProps) {
   const plan = payload[0].payload
   return (
     <div className="chart-tooltip">
-      <div className="chart-tooltip__title">{formatMonth(plan.month)}</div>
-      {SERIES.toReversed().map((s) => (
+      <div className="chart-tooltip__title">Muss im {formatMonth(plan.month)} drauf sein</div>
+      {SERIES.map((s) => (
         <div className="chart-tooltip__row" key={s.key}>
           <span>
             <span className="swatch" style={{ background: s.color }} />
@@ -34,26 +28,22 @@ function ForecastTooltip({ active, payload }: TooltipProps) {
           <strong className="num">{formatEuro(plan[s.key])}</strong>
         </div>
       ))}
-      <div className="chart-tooltip__row">
-        <span>Einnahmen</span>
-        <strong className="num">{formatEuro(plan.income + plan.extraIncome)}</strong>
-      </div>
     </div>
   )
 }
 
-/** Verteilung der Einnahmen je Monat. Reichen sie nicht, zeigt „Noch zu verteilen“ unter die Nulllinie. */
+/** Soll-Stände der Konten mit Bedarf. Sparkonto und Depot haben keinen und würden den Maßstab sprengen. */
 function ForecastChart({ plans }: { plans: MonthPlan[] }) {
   return (
     <>
-      <div className="chart chart--small" role="img" aria-label="Verteilung der Einnahmen auf die Konten je Monat, Werte in der Tabelle darunter">
+      <div className="chart chart--small" role="img" aria-label="Soll-Stände von Main und Rückstellungen je Monat, Werte in der Tabelle darunter">
         <ResponsiveContainer>
-          <BarChart data={plans} stackOffset="sign" margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <BarChart data={plans} barGap={2} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="var(--borderColor-muted)" vertical={false} />
             <XAxis
               dataKey="month"
               tickLine={false}
-              axisLine={false}
+              axisLine={{ stroke: 'var(--borderColor-default)' }}
               tick={{ fill: 'var(--fgColor-muted)', fontSize: 12 }}
               tickFormatter={formatMonthShort}
             />
@@ -65,21 +55,9 @@ function ForecastChart({ plans }: { plans: MonthPlan[] }) {
               tickFormatter={(value: number) => formatEuro(value, { cents: false })}
             />
             <Tooltip content={<ForecastTooltip />} cursor={{ fill: 'var(--bgColor-neutral-muted)' }} />
-            <BarStack radius={[4, 4, 0, 0]}>
-              {SERIES.map((s) => (
-                <Bar
-                  key={s.key}
-                  dataKey={s.key}
-                  name={s.label}
-                  fill={s.color}
-                  stroke="var(--bgColor-default)"
-                  strokeWidth={2}
-                  maxBarSize={24}
-                  isAnimationActive={false}
-                />
-              ))}
-            </BarStack>
-            <ReferenceLine y={0} stroke="var(--borderColor-default)" />
+            {SERIES.map((s) => (
+              <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
+            ))}
           </BarChart>
         </ResponsiveContainer>
       </div>

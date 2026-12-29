@@ -51,6 +51,8 @@ export interface MonthPlan {
   savings: number
   mainNeeded: number
   spending: number
+  /** muss auf Main sein: mainNeeded + spending */
+  mainTarget: number
   /** muss von den Einnahmen auf Main bleiben */
   mainFromIncome: number
   /** von den Einnahmen noch zu verteilen */
@@ -61,6 +63,8 @@ export interface MonthPlan {
   subscriptionsTotal: number
   fixedTotal: number
   entriesTotal: number
+  /** muss diesen Monat auf dem Rückstellungskonto sein, vor Zahlungen */
+  reservesNeeded: number
   reservesBalance: number
   reservesPayout: number
   /** null, solange es keine Bestandsaufnahme gibt */
@@ -70,7 +74,7 @@ export interface MonthPlan {
   subscriptions: { name: string; amount: number; date: string | null }[]
   fixedExpenses: { name: string; amount: number }[]
   entries: MonthEntry[]
-  reserveMonths: { id: number; contribution: number; balance: number }[]
+  reserveMonths: { id: number; contribution: number; needed: number; balance: number }[]
 }
 
 export interface MonthAmountsInput {

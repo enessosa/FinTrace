@@ -76,8 +76,8 @@ public final class MonthDtos {
         }
     }
 
-    /** Stand einer Rückstellung in einem Monat. */
-    public record ReserveMonth(Long id, BigDecimal contribution, BigDecimal balance) {
+    /** Stand einer Rückstellung in einem Monat: {@code needed} vor, {@code balance} nach einer Zahlung. */
+    public record ReserveMonth(Long id, BigDecimal contribution, BigDecimal needed, BigDecimal balance) {
     }
 
     public record NamedAmount(String name, BigDecimal amount) {
@@ -95,10 +95,12 @@ public final class MonthDtos {
      * @param savings          Überweisung aufs Sparkonto (aus dem Rest)
      * @param mainNeeded       Abos + feste Ausgaben + Ausgaben des Monats
      * @param spending         zusätzlich zum freien Ausgeben eingeplant
+     * @param mainTarget       muss auf Main sein: mainNeeded + spending
      * @param mainFromIncome   muss von den Einnahmen auf Main bleiben: Bedarf minus vorhandener Stand
      * @param incomeLeft       von den Einnahmen noch zu verteilen
      * @param mainOpen         noch nicht abgehakte Ausgaben des Monats
      * @param free             übrig auf Main am Monatsende: Stand + Rest − Sparen − Bedarf
+     * @param reservesNeeded   muss diesen Monat auf dem Rückstellungskonto sein, vor Zahlungen
      * @param reservesBalance  Soll-Stand des Rückstellungskontos am Monatsende
      * @param reservesPayout   geht diesen Monat vom Rückstellungskonto ab
      * @param start            Kontostände zu Monatsbeginn, {@code null} ohne Bestandsaufnahme
@@ -116,6 +118,7 @@ public final class MonthDtos {
             BigDecimal savings,
             BigDecimal mainNeeded,
             BigDecimal spending,
+            BigDecimal mainTarget,
             BigDecimal mainFromIncome,
             BigDecimal incomeLeft,
             BigDecimal mainOpen,
@@ -123,6 +126,7 @@ public final class MonthDtos {
             BigDecimal subscriptionsTotal,
             BigDecimal fixedTotal,
             BigDecimal entriesTotal,
+            BigDecimal reservesNeeded,
             BigDecimal reservesBalance,
             BigDecimal reservesPayout,
             Balances start,

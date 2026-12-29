@@ -17,11 +17,13 @@ vi.mock('../api/months', () => ({
 
 const entry = { id: 7, name: 'Zahnarzt', amount: 80, type: 'EXPENSE' as const, month: currentMonth(), dueDate: null, done: false }
 
+const start = { main: 50, reserves: 250, savings: 1000, depot: 5000, measured: true }
+
 function planFor(month: string): MonthPlan {
   return {
-    month, amountsOnce: false, income: 2500, extraIncome: 0, investment: 500, reserves: 200, reservesPlanned: 200, rest: 1800, savings: 300, spending: 0, mainFromIncome: 80, incomeLeft: 1420,
+    month, amountsOnce: false, income: 2500, extraIncome: 0, investment: 500, reserves: 200, reservesPlanned: 200, rest: 1800, savings: 300, spending: 0, mainTarget: 80, mainFromIncome: 80, incomeLeft: 1420,
     mainNeeded: 80, mainOpen: 80, free: 1420, subscriptionsTotal: 0, fixedTotal: 0, entriesTotal: 80,
-    reservesBalance: 200, reservesPayout: 0, start: null, end: null, subscriptions: [], fixedExpenses: [], entries: [entry], reserveMonths: [],
+    reservesNeeded: 200, reservesBalance: 200, reservesPayout: 0, start: null, end: null, subscriptions: [], fixedExpenses: [], entries: [entry], reserveMonths: [],
   }
 }
 
@@ -46,6 +48,19 @@ describe('MonthPage', () => {
     expect((await screen.findByText('= Rest zum Ausgeben oder Sparen')).parentElement).toHaveTextContent('1.800,00')
     fireEvent.click(screen.getByRole('button', { name: 'Nächster Monat' }))
     await waitFor(() => expect(fetchMonthPlans).toHaveBeenLastCalledWith(addMonths(currentMonth(), 1), 6))
+  })
+
+  it('puts the required balance of each account first', async () => {
+    vi.mocked(fetchMonthPlans).mockImplementation((from, count) =>
+      Promise.resolve(
+        Array.from({ length: count }, (_, i) => ({ ...planFor(addMonths(from, i)), start, mainFromIncome: 30, reserves: 0 })),
+      ),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Nächster Monat' }))
+    const card = (text: string) => screen.getByText(text).closest('.stat')
+    await waitFor(() => expect(card('Es fehlen 30,00 €')).toHaveTextContent('Main80,00 €Da sind 50,00 €'))
+    expect(card('Reicht aus')).toHaveTextContent('Rückstellungen200,00 €Da sind 250,00 €')
+    expect(screen.getByText(/300,00 € geplant/).closest('.stat')).toHaveTextContent('Sparkonto1.300,00 €')
   })
 
   it('marks an entry as paid', async () => {

@@ -84,14 +84,18 @@ Flächendiagramm mit P10–P90-Band, erwartetem Verlauf und Einzahlungslinie; Ph
 
 ### 1.4a Sicht „Monatsplan“
 
+Leitfrage: **Wie viel muss auf welchem Konto sein?** Zuerst steht der Soll-Stand je Konto, daneben was da ist und was fehlt.
+Was vom Gehalt wohin geht, ergibt sich daraus.
+
 Vier Konten: **Main** (Gehalt, Abos, laufende Ausgaben), **Rückstellungen** (größere Kosten, die sicher kommen),
 **Sparkonto** (Urlaub, Handy …) und **Depot** (langfristig).
 
 ```
 Gehalt + weitere Einnahmen − Anlage − Rückstellungen = Rest zum Ausgeben oder Sparen
-Bedarf auf Main = Abos + feste Ausgaben + Posten des Monats + freies Ausgeben
-Vom Gehalt auf Main = Bedarf − was schon auf Main liegt (mindestens 0)
-Übrig auf Main = schon auf Main + Rest − Bedarf − Sparkonto
+Soll Main = Abos + feste Ausgaben + Posten des Monats + freies Ausgeben
+Soll Rückstellungen = alles, was bis zu diesem Monat zurückgelegt sein muss
+Es fehlt = Soll − Kontostand (mindestens 0)
+Übrig = Stand Main + Rest − Soll Main − Sparkonto
 ```
 
 - **Bestandsaufnahme**: Stände der vier Konten am Anfang oder Ende eines Monats (Ende = Anfang des Folgemonats),
@@ -104,7 +108,7 @@ Vom Gehalt auf Main = Bedarf − was schon auf Main liegt (mindestens 0)
 - **Rückstellung**: Betrag und Fälligkeitsmonat (optional Datum). Der fehlende Betrag wird gleichmäßig auf die Monate
   vom Start bis einschließlich Fälligkeitsmonat verteilt. Bis sie als bezahlt markiert ist, bleibt überfälliges Geld im Soll-Stand.
 - **Abos** zählen in dem Monat, in dem sie laut Startdatum abgebucht werden, ohne Startdatum mit dem Monatsdurchschnitt.
-- **Prognose**: sechs Monate als gestapelte Säulen (Verteilung der Einnahmen auf die Konten) und als Tabelle.
+- **Prognose**: sechs Monate Soll-Stände, als Säulen (Main, Rückstellungen) und als Tabelle (alle Konten).
 - **Feste Ausgaben** kommen aus dem Monatsbudget. Spar-Kategorien zählen nicht mit, weil Anlage und Sparen schon
   in der Rechnung stehen. Änderungen an Budget und Abos wirken auch auf vergangene Monate.
 
