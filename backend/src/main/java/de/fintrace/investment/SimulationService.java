@@ -47,7 +47,7 @@ public class SimulationService {
         for (Allocation a : request.allocations()) {
             Etf etf = catalog.byIsin(a.isin()).orElseThrow();
             double w = a.weight() / 100.0;
-            sigma += w * etf.volatility();
+            sigma += w * etf.volatility;
         }
         return simulate(orZero(request.initialCapital()), request.phases(), mu, sigma / 100.0,
                 orZero(request.inflationRate()) / 100.0);

@@ -59,6 +59,9 @@ export interface SimulationResult {
 }
 
 export const fetchEtfs = () => get<Etf[]>('/etfs')
+export const createEtf = (etf: Etf) => post<Etf>('/etfs', etf)
+export const updateEtf = (etf: Etf) => put<Etf>(`/etfs/${etf.isin}`, etf)
+export const deleteEtf = (isin: string) => del(`/etfs/${isin}`)
 export const fetchPlans = () => get<InvestmentPlan[]>('/investment-plans')
 export const createPlan = (draft: PlanDraft) => post<InvestmentPlan>('/investment-plans', draft)
 export const updatePlan = (id: number, draft: PlanDraft) => put<InvestmentPlan>(`/investment-plans/${id}`, draft)

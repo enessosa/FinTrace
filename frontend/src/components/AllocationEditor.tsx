@@ -29,6 +29,8 @@ function AllocationEditor({ etfs, allocations, onChange }: AllocationEditorProps
               value={allocation.isin}
               onChange={(e) => update(index, { isin: e.target.value })}
             >
+              {/* z. B. nach dem Löschen eines ETFs aus dem Katalog */}
+              {!etfs.some((e) => e.isin === allocation.isin) && <Select.Option value={allocation.isin}>{`${allocation.isin} (nicht im Katalog)`}</Select.Option>}
               {etfs
                 .filter((e) => e.isin === allocation.isin || !used.has(e.isin))
                 .map((e) => (

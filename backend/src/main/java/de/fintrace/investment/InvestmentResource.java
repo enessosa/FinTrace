@@ -1,5 +1,6 @@
 package de.fintrace.investment;
 
+import de.fintrace.investment.PlanModel.EtfRequest;
 import de.fintrace.investment.PlanModel.PlanRequest;
 import de.fintrace.investment.PlanModel.PlanResponse;
 import de.fintrace.investment.PlanModel.SimulationRequest;
@@ -32,6 +33,25 @@ public class InvestmentResource {
     @Path("/etfs")
     public List<Etf> etfs() {
         return catalog.all();
+    }
+
+    @POST
+    @Path("/etfs")
+    public Response createEtf(@Valid EtfRequest request) {
+        Etf created = catalog.create(request);
+        return Response.created(URI.create("/api/etfs/" + created.isin)).entity(created).build();
+    }
+
+    @PUT
+    @Path("/etfs/{isin}")
+    public Etf updateEtf(@PathParam("isin") String isin, @Valid EtfRequest request) {
+        return catalog.update(isin, request);
+    }
+
+    @DELETE
+    @Path("/etfs/{isin}")
+    public void deleteEtf(@PathParam("isin") String isin) {
+        catalog.delete(isin);
     }
 
     @POST

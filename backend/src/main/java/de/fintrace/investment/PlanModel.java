@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -17,6 +18,17 @@ import java.util.List;
 public final class PlanModel {
 
     private PlanModel() {
+    }
+
+    /** Bedeutung der Felder: siehe {@link Etf}. */
+    public record EtfRequest(
+            @NotNull @Pattern(regexp = "\\s*[A-Za-z]{2}[A-Za-z0-9]{9}[0-9]\\s*", message = "Die ISIN hat 12 Zeichen, z. B. IE00B4L5Y983") String isin,
+            @NotBlank @Size(max = 120) String name,
+            @NotBlank @Size(max = 120) String index,
+            @NotBlank @Size(max = 80) String assetClass,
+            @NotNull @DecimalMin("0") @DecimalMax("10") Double ter,
+            @NotNull @DecimalMin("-20") @DecimalMax("30") Double expectedReturn,
+            @NotNull @DecimalMin("0") @DecimalMax("100") Double volatility) {
     }
 
     /** Anteil eines ETFs am Portfolio in Prozent. */

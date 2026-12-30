@@ -27,6 +27,31 @@ class InvestmentResourceTest {
     }
 
     @Test
+    void ownEtfsCanBeUsedChangedAndRemoved() {
+        String etf = """
+                {"isin":"%s","name":"Eigener","index":"Test","assetClass":"Aktien","ter":0.5,"expectedReturn":%s,
+                 "volatility":10}""";
+        given().contentType(ContentType.JSON).body(etf.formatted("XX", 5)).post("/api/etfs").then().statusCode(400);
+        given().contentType(ContentType.JSON).body(etf.formatted("xx0000000001", 5)).post("/api/etfs").then()
+                .statusCode(201).body("isin", equalTo("XX0000000001"));
+        given().contentType(ContentType.JSON).body(etf.formatted("XX0000000001", 5)).post("/api/etfs").then()
+                .statusCode(409);
+        given().contentType(ContentType.JSON).body(etf.formatted("XX0000000001", 6)).put("/api/etfs/XX0000000001")
+                .then().statusCode(200).body("expectedReturn", equalTo(6.0f));
+
+        long plan = given().contentType(ContentType.JSON).body("""
+                {"name":"Mit eigenem ETF","allocations":[{"isin":"XX0000000001","weight":100}],
+                 "phases":[{"monthlyAmount":100,"years":1}]}""")
+                .post("/api/investment-plans").then().statusCode(201).extract().jsonPath().getLong("id");
+        given().get("/api/investment-plans/" + plan + "/simulation").then().body("expectedReturn", equalTo(5.5f));
+        given().delete("/api/etfs/XX0000000001").then().statusCode(409)
+                .body("message", org.hamcrest.Matchers.containsString("Mit eigenem ETF"));
+        given().delete("/api/investment-plans/" + plan).then().statusCode(204);
+        given().delete("/api/etfs/XX0000000001").then().statusCode(204);
+        given().delete("/api/etfs/XX0000000001").then().statusCode(404);
+    }
+
+    @Test
     void simulatesAnUnsavedPlan() {
         given().contentType(ContentType.JSON).body(PLAN.formatted("egal"))
                 .post("/api/simulations").then()

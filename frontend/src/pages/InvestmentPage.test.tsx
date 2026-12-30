@@ -1,7 +1,7 @@
 import { BaseStyles, ThemeProvider } from '@primer/react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { deletePlan, fetchPlans, type InvestmentPlan } from '../api/investment'
+import { createEtf, deletePlan, fetchEtfs, fetchPlans, type InvestmentPlan } from '../api/investment'
 import { DEFAULT_DRAFT } from '../lib/plan'
 import InvestmentPage from './InvestmentPage'
 
@@ -9,6 +9,7 @@ vi.mock('../api/investment', () => ({
   fetchEtfs: vi.fn(() => Promise.resolve([])),
   fetchPlans: vi.fn(),
   simulate: vi.fn(() => new Promise(() => {})),
+  createEtf: vi.fn(() => Promise.resolve()),
   createPlan: vi.fn(),
   updatePlan: vi.fn(),
   deletePlan: vi.fn(() => Promise.resolve()),
@@ -32,6 +33,7 @@ function renderPage() {
 
 describe('InvestmentPage', () => {
   beforeEach(() => {
+    vi.mocked(fetchEtfs).mockClear()
     vi.mocked(fetchPlans).mockReset().mockResolvedValue([older, newer])
   })
 
@@ -47,6 +49,22 @@ describe('InvestmentPage', () => {
     await act(async () => {})
     expect(select()).toHaveValue('')
     expect(nameInput()).toHaveValue(DEFAULT_DRAFT.name)
+  })
+
+  it('adds an own ETF to the catalog', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Eigener ETF' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.change(dialog.getByRole('textbox', { name: /^ISIN/ }), { target: { value: 'xx0000000001' } })
+    fireEvent.change(dialog.getByRole('textbox', { name: /^Name/ }), { target: { value: 'Eigener' } })
+    fireEvent.change(dialog.getByRole('textbox', { name: /^Index/ }), { target: { value: 'Test' } })
+    fireEvent.change(dialog.getByRole('textbox', { name: /^Anlageklasse/ }), { target: { value: 'Aktien' } })
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Rendite-Annahme' }), { target: { value: '5,5' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() =>
+      expect(createEtf).toHaveBeenCalledWith({ isin: 'XX0000000001', name: 'Eigener', index: 'Test', assetClass: 'Aktien', ter: 0.2, expectedReturn: 5.5, volatility: 15 }),
+    )
+    await waitFor(() => expect(fetchEtfs).toHaveBeenCalledTimes(2))
   })
 
   it('keeps input made while the plans are still loading', async () => {

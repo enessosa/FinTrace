@@ -1,42 +1,71 @@
 package de.fintrace.investment;
 
+import de.fintrace.common.ApiException;
+import de.fintrace.investment.PlanModel.EtfRequest;
+import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
-/** Fest hinterlegte Liste bekannter, breit gestreuter UCITS-ETFs. */
+/** Bekannte ETFs mit ihren Annahmen, vorbelegt von Flyway und frei änderbar. */
 @ApplicationScoped
 public class EtfCatalog {
 
-    private static final List<Etf> ETFS = List.of(
-            new Etf("IE00B4L5Y983", "iShares Core MSCI World", "MSCI World", "Aktien Welt", 0.20, 7.0, 15.0),
-            new Etf("IE00BK5BQT80", "Vanguard FTSE All-World (Acc)", "FTSE All-World", "Aktien Welt", 0.22, 7.0,
-                    15.0),
-            new Etf("IE00B3YLTY66", "SPDR MSCI ACWI IMI", "MSCI ACWI IMI", "Aktien Welt", 0.17, 7.0, 15.0),
-            new Etf("IE00B5BMR087", "iShares Core S&P 500", "S&P 500", "Aktien USA", 0.07, 7.5, 16.0),
-            new Etf("IE00B53SZB19", "iShares Nasdaq 100", "Nasdaq 100", "Aktien USA Tech", 0.33, 8.5, 22.0),
-            new Etf("IE00BKM4GZ66", "iShares Core MSCI EM IMI", "MSCI Emerging Markets IMI", "Aktien Schwellenländer",
-                    0.18, 6.5, 20.0),
-            new Etf("IE00BF4RFH31", "iShares MSCI World Small Cap", "MSCI World Small Cap", "Aktien Nebenwerte",
-                    0.35, 7.5, 19.0),
-            new Etf("DE0002635307", "iShares STOXX Europe 600", "STOXX Europe 600", "Aktien Europa", 0.20, 6.0,
-                    17.0),
-            new Etf("DE0005933931", "iShares Core DAX", "DAX", "Aktien Deutschland", 0.16, 6.5, 20.0),
-            new Etf("IE00BDBRDM35", "iShares Core Global Aggregate Bond EUR Hedged", "Bloomberg Global Aggregate",
-                    "Anleihen", 0.10, 2.5, 5.0),
-            new Etf("LU0290358497", "Xtrackers II EUR Overnight Rate Swap", "€STR", "Geldmarkt", 0.10, 2.0, 0.5));
-
-    private static final Map<String, Etf> BY_ISIN = ETFS.stream()
-            .collect(Collectors.toUnmodifiableMap(Etf::isin, Function.identity()));
-
     public List<Etf> all() {
-        return ETFS;
+        return Etf.listAll(Sort.by("id"));
     }
 
     public Optional<Etf> byIsin(String isin) {
-        return Optional.ofNullable(isin == null ? null : BY_ISIN.get(isin.trim().toUpperCase()));
+        return isin == null ? Optional.empty() : Etf.find("isin", normalize(isin)).firstResultOptional();
+    }
+
+    @Transactional
+    public Etf create(EtfRequest request) {
+        if (byIsin(request.isin()).isPresent()) {
+            throw ApiException.conflict("Den ETF " + normalize(request.isin()) + " gibt es schon");
+        }
+        Etf etf = new Etf();
+        etf.isin = normalize(request.isin());
+        apply(etf, request);
+        etf.persist();
+        return etf;
+    }
+
+    /** Die ISIN bleibt, Sparpläne verweisen darauf. */
+    @Transactional
+    public Etf update(String isin, EtfRequest request) {
+        Etf etf = find(isin);
+        apply(etf, request);
+        return etf;
+    }
+
+    @Transactional
+    public void delete(String isin) {
+        Etf etf = find(isin);
+        List<String> plans = InvestmentPlan.<InvestmentPlan>listAll().stream()
+                .filter(p -> p.allocations.stream().anyMatch(a -> a.isin().equals(etf.isin)))
+                .map(p -> p.name).toList();
+        if (!plans.isEmpty()) {
+            throw ApiException.conflict("„" + etf.name + "“ steckt noch im Sparplan " + String.join(", ", plans));
+        }
+        etf.delete();
+    }
+
+    private Etf find(String isin) {
+        return byIsin(isin).orElseThrow(() -> new ApiException(404, "ETF " + isin + " nicht gefunden"));
+    }
+
+    private static String normalize(String isin) {
+        return isin.trim().toUpperCase();
+    }
+
+    private static void apply(Etf etf, EtfRequest r) {
+        etf.name = r.name().trim();
+        etf.index = r.index().trim();
+        etf.assetClass = r.assetClass().trim();
+        etf.ter = r.ter();
+        etf.expectedReturn = r.expectedReturn();
+        etf.volatility = r.volatility();
     }
 }

@@ -11,11 +11,32 @@ import de.fintrace.investment.PlanModel.SimulationRequest;
 import de.fintrace.investment.PlanModel.SimulationResult;
 import de.fintrace.investment.PlanModel.YearPoint;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class SimulationServiceTest {
 
-    private final SimulationService service = new SimulationService(new EtfCatalog());
+    private final SimulationService service = new SimulationService(new EtfCatalog() {
+        @Override
+        public Optional<Etf> byIsin(String isin) {
+            return Optional.ofNullable(ETFS.get(isin));
+        }
+    });
+
+    private static final Map<String, Etf> ETFS = Map.of(
+            "IE00B4L5Y983", etf(0.20, 7.0, 15.0),
+            "IE00BKM4GZ66", etf(0.18, 6.5, 20.0),
+            "IE00B5BMR087", etf(0.07, 7.5, 16.0),
+            "IE00BDBRDM35", etf(0.10, 2.5, 5.0));
+
+    private static Etf etf(double ter, double expectedReturn, double volatility) {
+        Etf etf = new Etf();
+        etf.ter = ter;
+        etf.expectedReturn = expectedReturn;
+        etf.volatility = volatility;
+        return etf;
+    }
 
     @Test
     void withoutReturnTheValueEqualsTheDeposits() {

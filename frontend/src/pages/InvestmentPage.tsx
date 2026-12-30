@@ -1,14 +1,16 @@
-import { GraphIcon, PlusIcon, TrashIcon } from '@primer/octicons-react'
-import { Banner, Button, FormControl, Label, Select, Stack, TextInput, useConfirm } from '@primer/react'
+import { GraphIcon, PencilIcon, PlusIcon, TrashIcon } from '@primer/octicons-react'
+import { Banner, Button, FormControl, IconButton, Label, Select, Stack, TextInput, useConfirm } from '@primer/react'
 import { useEffect, useState } from 'react'
 import { describeError } from '../api/client'
 import {
   createPlan,
+  deleteEtf,
   deletePlan,
   fetchEtfs,
   fetchPlans,
   simulate,
   updatePlan,
+  type Etf,
   type InvestmentPlan,
   type PlanDraft,
   type SimulationResult,
@@ -16,6 +18,7 @@ import {
 import AllocationEditor from '../components/AllocationEditor'
 import Box from '../components/Box'
 import ErrorBanner from '../components/ErrorBanner'
+import EtfDialog from '../components/EtfDialog'
 import Loading from '../components/Loading'
 import MoneyInput from '../components/MoneyInput'
 import PageHead from '../components/PageHead'
@@ -50,6 +53,7 @@ function InvestmentPage() {
   const [preselected, setPreselected] = useState(false)
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState<unknown>(null)
+  const [etfDialog, setEtfDialog] = useState<{ etf?: Etf } | null>(null)
   const [simulation, setSimulation] = useState<SimulationState>({ error: null })
 
   // Beim Betreten der Seite einmalig den neuesten Plan öffnen; bereits begonnene Eingaben bleiben erhalten.
@@ -125,6 +129,23 @@ function InvestmentPage() {
       await deletePlan(planId)
       selectPlan('')
       plans.reload()
+    } catch (err) {
+      setActionError(err)
+    }
+  }
+
+  async function removeEtf(etf: Etf) {
+    const ok = await confirm({
+      title: 'ETF löschen?',
+      content: `„${etf.name}“ wird aus dem Katalog gelöscht. Das geht nur, wenn kein Sparplan ihn enthält.`,
+      confirmButtonContent: 'Löschen',
+      confirmButtonType: 'danger',
+    })
+    if (!ok) return
+    setActionError(null)
+    try {
+      await deleteEtf(etf.isin)
+      etfs.reload()
     } catch (err) {
       setActionError(err)
     }
@@ -252,7 +273,12 @@ function InvestmentPage() {
 
       {etfs.data && (
         <>
-          <h2 className="section-title">ETF-Katalog</h2>
+          <div className="stocktake">
+            <h2 className="section-title grow">ETF-Katalog</h2>
+            <Button leadingVisual={PlusIcon} onClick={() => setEtfDialog({})}>
+              Eigener ETF
+            </Button>
+          </div>
           <div className="box">
             <div className="table-scroll">
               <table className="table">
@@ -291,6 +317,8 @@ function InvestmentPage() {
                           >
                             {inPlan ? 'Im Plan' : 'Hinzufügen'}
                           </Button>
+                          <IconButton icon={PencilIcon} size="small" variant="invisible" aria-label={`${etf.name} bearbeiten`} onClick={() => setEtfDialog({ etf })} />
+                          <IconButton icon={TrashIcon} size="small" variant="invisible" aria-label={`${etf.name} löschen`} disabled={inPlan} onClick={() => removeEtf(etf)} />
                         </td>
                       </tr>
                     )
@@ -304,6 +332,18 @@ function InvestmentPage() {
             berücksichtigt. Die Bandbreite stammt aus 1.000 Monte-Carlo-Verläufen.
           </p>
         </>
+      )}
+      {etfDialog && (
+        <EtfDialog
+          etf={etfDialog.etf}
+          onClose={() => setEtfDialog(null)}
+          onSaved={() => {
+            setEtfDialog(null)
+            etfs.reload()
+            // neue Annahmen, also neu simulieren
+            setDraft((d) => ({ ...d }))
+          }}
+        />
       )}
     </>
   )
