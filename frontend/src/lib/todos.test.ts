@@ -2,15 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Asset } from '../api/assets'
 import type { MonthPlan, Reserve } from '../api/months'
 import { DEFAULT_SETTINGS } from '../api/settings'
+import { TEST_ACCOUNTS } from '../test/accounts'
 import { buildTodos as build } from './todos'
 
-const buildTodos = (...[plan, reserves, assets]: [MonthPlan, Reserve[], Asset[]]) => build(plan, reserves, assets, DEFAULT_SETTINGS)
+const buildTodos = (...[plan, reserves, assets]: [MonthPlan, Reserve[], Asset[]]) => build(TEST_ACCOUNTS, plan, reserves, assets, DEFAULT_SETTINGS)
 
 const plan: MonthPlan = {
   month: '2027-01', amountsOnce: false, income: 1121, investment: 500, spending: 200, plannedBefore: null, spentBefore: null,
-  subscriptionsTotal: 40, source: 'MEASURED_DISTRIBUTED', depotValue: null, shortfall: 0, reserveMonths: [],
-  start: { main: 266, reserves: 306, savings: 400, depot: 5500 },
-  target: { main: 240, reserves: 306, savings: 426, depot: 5500 },
+  subscriptionsTotal: 40, source: 'MEASURED_DISTRIBUTED', expected: {}, shortfall: 0, reserveMonths: [],
+  start: { 1: 266, 2: 306, 3: 400, 4: 5500 },
+  target: { 1: 240, 2: 306, 3: 426, 4: 5500 },
 }
 const reserve: Reserve = {
   id: 1, name: 'Ticket', amount: 50, alreadySaved: 50, startMonth: '2026-12', monthly: false, debited: false, debitDay: null,

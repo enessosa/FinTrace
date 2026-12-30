@@ -30,6 +30,7 @@ import ErrorBanner from '../components/ErrorBanner'
 import Loading from '../components/Loading'
 import PageHead from '../components/PageHead'
 import StatCard from '../components/StatCard'
+import { remainderName, useAccounts } from '../lib/accounts'
 import { formatEuro, formatPercent } from '../lib/format'
 import { useApi } from '../lib/useApi'
 
@@ -40,6 +41,7 @@ function BudgetPage() {
   const summary = useApi(fetchBudgetSummary)
   const items = useApi(fetchBudgetItems)
   const categories = useApi(fetchCategories)
+  const { accounts } = useAccounts()
   const confirm = useConfirm()
   const [itemDialog, setItemDialog] = useState<ItemDialogState>(null)
   const [categoryDialog, setCategoryDialog] = useState<CategoryDialogState>(null)
@@ -126,7 +128,7 @@ function BudgetPage() {
               label="Noch frei"
               value={formatEuro(s.remaining)}
               tone={s.remaining < 0 ? 'danger' : 'success'}
-              hint={s.remaining < 0 ? 'Du planst mehr aus, als reinkommt' : 'kann aufs Sparkonto'}
+              hint={s.remaining < 0 ? 'Du planst mehr aus, als reinkommt' : `bleibt für ${remainderName(accounts)}`}
             />
             <StatCard label="Sparquote" value={formatPercent(s.savingsRate)} hint="Spar-Kategorien ÷ Einnahmen" />
           </div>

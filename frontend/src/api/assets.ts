@@ -1,5 +1,5 @@
+import type { Balances } from './accounts'
 import { del, get, post, put } from './client'
-import type { Balances } from './months'
 
 /** Verkauf möglich / Verkauf nie / Schuld */
 export type AssetKind = 'SELLABLE' | 'KEEP' | 'DEBT'

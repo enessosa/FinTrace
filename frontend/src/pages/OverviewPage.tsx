@@ -11,6 +11,7 @@ import ErrorBanner from '../components/ErrorBanner'
 import ForecastChart from '../components/ForecastChart'
 import PageHead from '../components/PageHead'
 import StatCard from '../components/StatCard'
+import { remainderName, shownAccounts, useAccounts } from '../lib/accounts'
 import { formatEuro, formatPercent } from '../lib/format'
 import { formatMonth, planningMonth } from '../lib/month'
 import { useSettings } from '../lib/settings'
@@ -19,6 +20,7 @@ import { useApi } from '../lib/useApi'
 
 function OverviewPage() {
   const { settings } = useSettings()
+  const { accounts } = useAccounts()
   const month = planningMonth(settings.planningDay)
   // ein Jahr, Anfang und Ende mitgezählt
   const fetchYear = useCallback(() => fetchMonthPlans(month, 13), [month])
@@ -33,7 +35,7 @@ function OverviewPage() {
   const plan = plans.data?.[0]
   const forecast = (plans.data ?? []).filter((p) => p.source !== 'UNKNOWN')
   const inOneYear = forecast.at(-1)
-  const todos = plan && reserves.data && s ? buildTodos(plan, reserves.data, s.items, settings) : undefined
+  const todos = plan && reserves.data && s ? buildTodos(accounts, plan, reserves.data, s.items, settings) : undefined
 
   return (
     <>
@@ -47,12 +49,12 @@ function OverviewPage() {
           hint={<Link to="/werte">Zur Bilanz</Link>}
           tone={s && s.netWorth < 0 ? 'danger' : 'default'}
         />
-        <StatCard label="Konten und Depot in 1 Jahr" value={inOneYear ? formatEuro(totalWealth(inOneYear), { cents: false }) : '–'} hint="erwartet, ohne Garantie" />
+        <StatCard label="Alle Konten in 1 Jahr" value={inOneYear ? formatEuro(totalWealth(inOneYear), { cents: false }) : '–'} hint="erwartet, ohne Garantie" />
         <StatCard
           label="Noch frei / Monat"
           value={b ? formatEuro(b.remaining) : '–'}
           tone={b && b.remaining < 0 ? 'danger' : 'success'}
-          hint={b && (b.remaining < 0 ? 'Du planst mehr aus, als reinkommt' : 'kann aufs Sparkonto')}
+          hint={b && (b.remaining < 0 ? 'Du planst mehr aus, als reinkommt' : `bleibt für ${remainderName(accounts)}`)}
         />
         <StatCard
           label="Abos / Monat"
@@ -119,7 +121,7 @@ function TodoList({ todos }: { todos: Todo[] }) {
 
 /** Soll-Stände wie im Monatsplan. */
 function Accounts({ plan }: { plan: MonthPlan }) {
-  const { target } = plan
+  const { accounts } = useAccounts()
   if (plan.source === 'UNKNOWN') {
     return (
       <Box title="Konten">
@@ -129,18 +131,13 @@ function Accounts({ plan }: { plan: MonthPlan }) {
       </Box>
     )
   }
-  const rows = [
-    ['Main', target.main],
-    ['Rückstellungen', target.reserves],
-    ['Sparkonto', target.savings],
-    ['Depot', target.depot],
-  ] as const
   return (
     <Box title={`So viel soll Anfang ${formatMonth(plan.month)} drauf sein`}>
-      {rows.map(([label, value]) => (
-        <div className="box__row" key={label}>
-          <span className="grow">{label}</span>
-          <span className="num">{formatEuro(value)}</span>
+      {shownAccounts(accounts, plan.target).map((a) => (
+        <div className="box__row" key={a.id}>
+          <span className="swatch" style={{ background: a.color }} aria-hidden />
+          <span className="grow">{a.name}</span>
+          <span className="num">{formatEuro(plan.target[a.id] ?? 0)}</span>
         </div>
       ))}
     </Box>

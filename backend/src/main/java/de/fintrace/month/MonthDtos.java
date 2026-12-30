@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 public final class MonthDtos {
 
@@ -24,15 +25,10 @@ public final class MonthDtos {
             @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal spending) {
     }
 
+    /** @param balances Stand je Konto (Id) */
     public record BalanceRequest(
-            @NotNull @Digits(integer = 10, fraction = 2) BigDecimal main,
-            @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal reserves,
-            @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal savings,
-            @NotNull @DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal depot,
+            @NotNull Map<Long, @NotNull @Digits(integer = 10, fraction = 2) BigDecimal> balances,
             boolean distributed) {
-    }
-
-    public record Balances(BigDecimal main, BigDecimal reserves, BigDecimal savings, BigDecimal depot) {
     }
 
     /**
@@ -52,7 +48,7 @@ public final class MonthDtos {
             LocalDate paidOn) {
     }
 
-    /** {@code nextDebit}: nächster Tag, an dem das Geld auf Main gebraucht wird, {@code null} wenn unbekannt oder bezahlt. */
+    /** {@code nextDebit}: nächster Tag, an dem das Geld zum Abbuchen gebraucht wird, {@code null} wenn unbekannt oder bezahlt. */
     public record ReserveResponse(Long id, String name, BigDecimal amount, BigDecimal alreadySaved,
             YearMonth startMonth, boolean monthly, boolean debited, Integer debitDay, YearMonth dueMonth,
             LocalDate dueDate, LocalDate paidOn, LocalDate nextDebit) {
@@ -78,18 +74,19 @@ public final class MonthDtos {
     }
 
     /**
-     * Plan für einen Monat. Das Gehalt kommt am Ende des Vormonats und wird dann von Main aus verteilt.
+     * Plan für einen Monat. Das Gehalt kommt am Ende des Vormonats und wird dann vom Gehaltskonto aus
+     * verteilt. Die Stände sind Beträge je Konto (Id), in der Reihenfolge der Konten.
      *
      * @param amountsOnce     Gehalt, Anlage und Ausgaben sind eine Ausnahme nur für diesen Monat, sonst aus dem Monatsbudget
-     * @param plannedBefore   im Vormonat zum Ausgeben eingeplant: Main und fällige Rückstellungen
+     * @param plannedBefore   im Vormonat zum Ausgeben eingeplant: Ausgabenkonten und fällige Rückstellungen
      * @param spentBefore     im Vormonat tatsächlich ausgegeben: Differenz der Bestandsaufnahmen, {@code null}
      *                        wenn eine von beiden fehlt
      * @param start           Stände mit Gehalt, vor dem Verteilen
      * @param target          Stände, die am Monatsanfang da sein sollen. Ist {@code source} UNKNOWN, sind es bei
-     *                        Sparkonto und Depot nur die Beträge, die dazukommen.
-     * @param depotValue      Depot mit der erwarteten Rendite des neuesten Sparplans, {@code null} ohne Sparplan.
-     *                        {@code target.depot} enthält nur die Einzahlungen seit der Bestandsaufnahme.
-     * @param shortfall       so viel fehlt insgesamt, auch wenn das Sparkonto aufgebraucht wird
+     *                        {@code CONTRIBUTION} und {@code REMAINDER} nur die Beträge, die dazukommen.
+     * @param expected        Konten mit schwankendem Wert samt der erwarteten Rendite des neuesten Sparplans, leer ohne
+     *                        Sparplan. {@code target} enthält dort nur die Einzahlungen seit der Bestandsaufnahme.
+     * @param shortfall       so viel fehlt insgesamt, auch wenn das Konto für den Rest aufgebraucht wird
      */
     public record MonthPlan(
             YearMonth month,
@@ -101,9 +98,9 @@ public final class MonthDtos {
             BigDecimal spentBefore,
             BigDecimal subscriptionsTotal,
             StartSource source,
-            Balances start,
-            Balances target,
-            BigDecimal depotValue,
+            Map<Long, BigDecimal> start,
+            Map<Long, BigDecimal> target,
+            Map<Long, BigDecimal> expected,
             BigDecimal shortfall,
             List<ReserveMonth> reserveMonths) {
     }

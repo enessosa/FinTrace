@@ -1,5 +1,7 @@
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import type { Account } from '../api/accounts'
 import { totalWealth, type MonthPlan } from '../api/months'
+import { shownAccounts, useAccounts } from '../lib/accounts'
 import { formatEuro } from '../lib/format'
 import { formatMonth, formatMonthShort } from '../lib/month'
 
@@ -10,24 +12,19 @@ interface Series {
   value: (plan: MonthPlan) => number
 }
 
-const ACCOUNTS: Series[] = [
-  { label: 'Main', color: 'var(--series-1)', value: (p) => p.target.main },
-  { label: 'Rückstellungen', color: 'var(--series-3)', value: (p) => p.target.reserves },
-  { label: 'Sparkonto', color: 'var(--series-4)', value: (p) => p.target.savings },
-]
-const DEPOT_COLOR = 'var(--series-5)'
 const TOTAL: Series = { label: 'Gesamtvermögen', color: 'var(--fgColor-default)', value: totalWealth }
 
-/** Ohne Sparplan gibt es keine Rendite und damit nur eine Linie fürs Depot. */
-function seriesFor(plan?: MonthPlan): Series[] {
-  const depot: Series[] =
-    plan?.depotValue == null
-      ? [{ label: 'Depot', color: DEPOT_COLOR, value: (p) => p.target.depot }]
+/** Schwankende Konten bekommen mit Sparplan zwei Linien: nur Einzahlungen und mit erwarteter Rendite. */
+function seriesFor(accounts: Account[], plan?: MonthPlan): Series[] {
+  const lines = accounts.flatMap(({ id, name, color }): Series[] =>
+    plan?.expected[id] === undefined
+      ? [{ label: name, color, value: (p) => p.target[id] ?? 0 }]
       : [
-          { label: 'Depot eingezahlt', color: DEPOT_COLOR, dashed: true, value: (p) => p.target.depot },
-          { label: 'Depotwert', color: DEPOT_COLOR, value: (p) => p.depotValue ?? p.target.depot },
-        ]
-  return [...ACCOUNTS, ...depot, TOTAL]
+          { label: `${name} eingezahlt`, color, dashed: true, value: (p) => p.target[id] ?? 0 },
+          { label: `${name}, erwarteter Wert`, color, value: (p) => p.expected[id] ?? p.target[id] ?? 0 },
+        ],
+  )
+  return [...lines, TOTAL]
 }
 
 function LineKey({ color, dashed }: Series) {
@@ -37,15 +34,16 @@ function LineKey({ color, dashed }: Series) {
 interface TooltipProps {
   active?: boolean
   payload?: { payload: MonthPlan }[]
+  series: Series[]
 }
 
-function ForecastTooltip({ active, payload }: TooltipProps) {
+function ForecastTooltip({ active, payload, series }: TooltipProps) {
   if (!active || !payload?.length) return null
   const plan = payload[0].payload
   return (
     <div className="chart-tooltip">
       <div className="chart-tooltip__title">Anfang {formatMonth(plan.month)}</div>
-      {seriesFor(plan).map((line) => (
+      {series.map((line) => (
         <div className="chart-tooltip__row" key={line.label}>
           <span>
             <LineKey {...line} />
@@ -62,7 +60,8 @@ function ForecastTooltip({ active, payload }: TooltipProps) {
 function ForecastChart({ plans }: { plans: MonthPlan[] }) {
   // Bei langen Zeiträumen lägen die Punkte dicht an dicht.
   const dots = plans.length <= 13
-  const series = seriesFor(plans[0])
+  const { accounts } = useAccounts()
+  const series = seriesFor(shownAccounts(accounts, ...plans.slice(0, 1).map((p) => p.target)), plans[0])
   return (
     <>
       <div className="chart" role="img" aria-label="Erwartete Kontostände je Monat, Werte in der Tabelle darunter">
@@ -85,7 +84,7 @@ function ForecastChart({ plans }: { plans: MonthPlan[] }) {
               tick={{ fill: 'var(--fgColor-muted)', fontSize: 12 }}
               tickFormatter={(value: number) => formatEuro(value, { cents: false })}
             />
-            <Tooltip content={<ForecastTooltip />} cursor={{ stroke: 'var(--borderColor-emphasis)' }} />
+            <Tooltip content={<ForecastTooltip series={series} />} cursor={{ stroke: 'var(--borderColor-emphasis)' }} />
             {series.map((line) => (
               <Line
                 key={line.label}

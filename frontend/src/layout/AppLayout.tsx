@@ -1,6 +1,7 @@
 import { CalendarIcon, CreditCardIcon, GearIcon, GraphIcon, HomeIcon, ListUnorderedIcon, PackageIcon, PulseIcon } from '@primer/octicons-react'
 import { IconButton, UnderlineNav } from '@primer/react'
 import { Link, Outlet, useLocation } from 'react-router'
+import AccountsProvider from '../components/AccountsProvider'
 import SettingsProvider from '../components/SettingsProvider'
 
 const NAV = [
@@ -56,7 +57,9 @@ function AppLayout() {
       </header>
       <main className="app-main">
         <SettingsProvider>
-          <Outlet />
+          <AccountsProvider>
+            <Outlet />
+          </AccountsProvider>
         </SettingsProvider>
       </main>
       <footer className="app-footer">

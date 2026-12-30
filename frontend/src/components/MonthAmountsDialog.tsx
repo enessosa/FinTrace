@@ -2,6 +2,7 @@ import { Banner, Dialog, FormControl, Stack } from '@primer/react'
 import { useState } from 'react'
 import { describeError } from '../api/client'
 import { saveMonthAmounts, type MonthPlan } from '../api/months'
+import { contributionLabel, useAccounts } from '../lib/accounts'
 import { addMonths, formatMonth } from '../lib/month'
 import MoneyInput, { INVALID_AMOUNT } from './MoneyInput'
 
@@ -12,6 +13,7 @@ interface MonthAmountsDialogProps {
 }
 
 function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps) {
+  const { accounts } = useAccounts()
   const [income, setIncome] = useState(plan.income)
   const [investment, setInvestment] = useState(plan.investment)
   const [spending, setSpending] = useState(plan.spending)
@@ -20,7 +22,7 @@ function MonthAmountsDialog({ plan, onClose, onSaved }: MonthAmountsDialogProps)
 
   const fields = [
     { label: `Gehalt von Ende ${formatMonth(addMonths(plan.month, -1))}`, value: income, set: setIncome },
-    { label: 'Ins Depot', value: investment, set: setInvestment },
+    { label: contributionLabel(accounts), value: investment, set: setInvestment },
     { label: 'Ausgaben ohne Abos', value: spending, set: setSpending },
   ]
   const invalid = fields.some((f) => Number.isNaN(f.value))

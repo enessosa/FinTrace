@@ -9,6 +9,7 @@ import ErrorBanner from '../components/ErrorBanner'
 import Loading from '../components/Loading'
 import PageHead from '../components/PageHead'
 import StatCard from '../components/StatCard'
+import { shownAccounts, useAccounts } from '../lib/accounts'
 import { formatEuro, formatPercent } from '../lib/format'
 import { formatDay, formatMonth } from '../lib/month'
 import { useSettings } from '../lib/settings'
@@ -96,18 +97,14 @@ function AssetsPage() {
 
 /** Links, was da ist, rechts, wem es gehört. Beide Seiten ergeben dieselbe Summe. */
 function Sheet({ sheet: s }: { sheet: BalanceSheet }) {
+  const { accounts } = useAccounts()
   return (
     <>
       <h2 className="section-title">Bilanz</h2>
       <div className="grid grid--two">
         <Box title="Besitz">
           {s.accounts ? (
-            <>
-              <Row label="Main" value={s.accounts.main} />
-              <Row label="Rückstellungskonto" value={s.accounts.reserves} />
-              <Row label="Sparkonto" value={s.accounts.savings} />
-              <Row label="Depot" value={s.accounts.depot} />
-            </>
+            shownAccounts(accounts, s.accounts).map((a) => <Row key={a.id} label={a.name} value={s.accounts?.[a.id] ?? 0} />)
           ) : (
             <div className="box__row">
               <span className="muted">
@@ -127,7 +124,7 @@ function Sheet({ sheet: s }: { sheet: BalanceSheet }) {
         </Box>
       </div>
       {s.accountsMonth && (
-        <p className="small muted">Kontostände aus der Bestandsaufnahme für {formatMonth(s.accountsMonth)}, Depot zum eingetragenen Wert.</p>
+        <p className="small muted">Kontostände aus der Bestandsaufnahme für {formatMonth(s.accountsMonth)}.</p>
       )}
     </>
   )

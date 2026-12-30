@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAsset, fetchBalanceSheet, type BalanceSheet } from '../api/assets'
 import { today } from '../lib/month'
+import { AccountsContext } from '../lib/accounts'
+import { TEST_ACCOUNTS } from '../test/accounts'
 import AssetsPage from './AssetsPage'
 
 vi.mock('../api/assets', () => ({
@@ -17,7 +19,7 @@ const sheet: BalanceSheet = {
     { id: 2, name: 'Fahrrad', kind: 'SELLABLE', purchasePrice: null, marketValue: 600, valuedOn: today(), note: null },
   ],
   accountsMonth: '2027-01',
-  accounts: { main: 200, reserves: 300, savings: 400, depot: 5500 },
+  accounts: { 1: 200, 2: 300, 3: 400, 4: 5500 },
   sellable: 600, keep: 900, debts: 0, reserves: 150, total: 7900, netWorth: 7750, available: 6850,
 }
 
@@ -27,7 +29,9 @@ function renderPage(data: BalanceSheet) {
     <ThemeProvider>
       <BaseStyles>
         <MemoryRouter>
-          <AssetsPage />
+          <AccountsContext value={{ accounts: TEST_ACCOUNTS, replace: () => {} }}>
+            <AssetsPage />
+          </AccountsContext>
         </MemoryRouter>
       </BaseStyles>
     </ThemeProvider>,

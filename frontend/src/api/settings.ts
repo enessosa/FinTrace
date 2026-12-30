@@ -1,7 +1,7 @@
 import { get, post, put } from './client'
 
 export interface Settings {
-  /** vor Abbuchungen ans Überweisen auf Main erinnern */
+  /** vor Abbuchungen ans Überweisen aufs Gehaltskonto erinnern */
   debitReminder: boolean
   debitDaysBefore: number
   /** am Monatsende ans Eintragen der Kontostände erinnern */

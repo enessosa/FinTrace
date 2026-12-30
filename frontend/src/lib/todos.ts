@@ -1,6 +1,8 @@
+import type { Account } from '../api/accounts'
 import type { Asset } from '../api/assets'
-import type { Balances, MonthPlan, Reserve } from '../api/months'
+import type { MonthPlan, Reserve } from '../api/months'
 import type { Settings } from '../api/settings'
+import { incomeName, remainderName, reserveAccount } from './accounts'
 import { formatEuro } from './format'
 import { addMonths, currentMonth, formatDay, formatMonth, today } from './month'
 
@@ -10,13 +12,6 @@ export interface Todo {
   to: string
   urgent?: boolean
 }
-
-const ACCOUNTS: { key: keyof Balances; label: string }[] = [
-  { key: 'main', label: 'Main' },
-  { key: 'reserves', label: 'Rückstellungen' },
-  { key: 'savings', label: 'Sparkonto' },
-  { key: 'depot', label: 'Depot' },
-]
 
 function inDays(days: number): string {
   const date = new Date()
@@ -43,20 +38,21 @@ function isDebitedSoon(r: Reserve, days: number): boolean {
   return r.monthly && r.nextDebit !== null && r.nextDebit <= inDays(days)
 }
 
-/** Was auf den Konten noch zu verschieben ist, z. B. „Main −26,07 € · Sparkonto +26,07 €“. */
-function transfers({ start, target }: MonthPlan): string {
-  return ACCOUNTS.map((a) => ({ label: a.label, change: Math.round((target[a.key] - start[a.key]) * 100) / 100 }))
+/** Was auf den Konten noch zu verschieben ist, z. B. „Giro −26,07 € · Tagesgeld +26,07 €“. */
+function transfers(accounts: Account[], { start, target }: MonthPlan): string {
+  return accounts
+    .map((a) => ({ label: a.name, change: Math.round(((target[a.id] ?? 0) - (start[a.id] ?? 0)) * 100) / 100 }))
     .filter((a) => a.change !== 0)
     .map((a) => `${a.label} ${a.change < 0 ? '−' : '+'}${formatEuro(Math.abs(a.change))}`)
     .join(' · ')
 }
 
-export function buildTodos(plan: MonthPlan, reserves: Reserve[], assets: Asset[], settings: Settings): Todo[] {
+export function buildTodos(accounts: Account[], plan: MonthPlan, reserves: Reserve[], assets: Asset[], settings: Settings): Todo[] {
   const todos: Todo[] = []
   if (plan.shortfall > 0) {
     todos.push({
       title: `Es fehlen ${formatEuro(plan.shortfall)}`,
-      detail: `Gehalt und Sparkonto reichen für ${formatMonth(plan.month)} nicht.`,
+      detail: `Gehalt und ${remainderName(accounts)} reichen für ${formatMonth(plan.month)} nicht.`,
       to: '/monat',
       urgent: true,
     })
@@ -64,22 +60,25 @@ export function buildTodos(plan: MonthPlan, reserves: Reserve[], assets: Asset[]
   if (plan.source === 'UNKNOWN' || plan.source === 'PROJECTED') {
     todos.push({ title: 'Kontostände eintragen', detail: `Für ${formatMonth(plan.month)}, sobald das Gehalt da ist.`, to: '/monat' })
   } else {
-    const detail = transfers(plan)
+    const detail = transfers(accounts, plan)
     if (detail) todos.push({ title: 'Geld umbuchen', detail, to: '/monat' })
   }
-  for (const r of reserves.filter((r) => isDebitedSoon(r, settings.debitDaysBefore))) {
+  // Kann vom Konto direkt abgebucht werden, ist nichts zu überweisen.
+  const needsTransfer = reserveAccount(accounts)?.directDebit === false
+  for (const r of reserves.filter((r) => needsTransfer && isDebitedSoon(r, settings.debitDaysBefore))) {
     todos.push({
-      title: `${formatEuro(r.amount)} auf Main überweisen`,
-      detail: `Von Rückstellungen, ${r.name} wird am ${formatDay(r.nextDebit!)} abgebucht.`,
+      title: `${formatEuro(r.amount)} auf ${incomeName(accounts)} überweisen`,
+      detail: `Von ${reserveAccount(accounts)!.name}, ${r.name} wird am ${formatDay(r.nextDebit!)} abgebucht.`,
       to: '/monat',
     })
   }
   for (const r of reserves.filter((r) => isDueSoon(r, settings.dueSoonDays))) {
     const due = r.dueDate ? formatDay(r.dueDate) : formatMonth(r.dueMonth!)
     const overdue = isOverdue(r)
+    const transfer = needsTransfer ? ` Vorher von ${reserveAccount(accounts)!.name} auf ${incomeName(accounts)} überweisen.` : ''
     todos.push({
       title: `${r.name}: ${formatEuro(r.amount)}`,
-      detail: overdue ? `War fällig ${due}. Schon bezahlt? Dann abhaken.` : `Fällig ${due}. Vorher von Rückstellungen auf Main überweisen.`,
+      detail: overdue ? `War fällig ${due}. Schon bezahlt? Dann abhaken.` : `Fällig ${due}.${transfer}`,
       to: '/monat',
       urgent: overdue,
     })

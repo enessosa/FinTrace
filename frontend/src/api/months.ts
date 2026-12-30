@@ -1,3 +1,4 @@
+import type { Balances } from './accounts'
 import { del, get, post, put } from './client'
 
 /** Monate sind immer „JJJJ-MM“, Tage „JJJJ-MM-TT“. */
@@ -16,18 +17,11 @@ export interface Reserve {
   dueMonth: string | null
   dueDate: string | null
   paidOn: string | null
-  /** nächster Tag, an dem das Geld auf Main gebraucht wird */
+  /** nächster Tag, an dem das Geld zum Abbuchen gebraucht wird */
   nextDebit: string | null
 }
 
 export type ReserveInput = Omit<Reserve, 'id' | 'nextDebit'>
-
-export interface Balances {
-  main: number
-  reserves: number
-  savings: number
-  depot: number
-}
 
 /** keine Bestandsaufnahme / hochgerechnet / eingetragen / eingetragen, Gehalt schon verteilt */
 export type StartSource = 'UNKNOWN' | 'PROJECTED' | 'MEASURED' | 'MEASURED_DISTRIBUTED'
@@ -46,22 +40,22 @@ export interface MonthPlan {
   source: StartSource
   /** Stände mit Gehalt, vor dem Verteilen */
   start: Balances
-  /** Soll am Monatsanfang; bei UNKNOWN sind Sparkonto und Depot nur die Beträge, die dazukommen */
+  /** Soll am Monatsanfang; bei UNKNOWN sind es bei CONTRIBUTION und REMAINDER nur die Beträge, die dazukommen */
   target: Balances
-  /** Depot mit der erwarteten Rendite aus dem Sparplan, null ohne Sparplan; target.depot sind nur die Einzahlungen */
-  depotValue: number | null
+  /** schwankende Konten mit der erwarteten Rendite, leer ohne Sparplan; target enthält dort nur die Einzahlungen */
+  expected: Balances
   shortfall: number
   reserveMonths: { id: number; needed: number }[]
 }
 
-/** Alle vier Konten zusammen, das Depot mit erwarteter Rendite. */
-export const totalWealth = ({ target, depotValue }: MonthPlan) =>
-  target.main + target.reserves + target.savings + (depotValue ?? target.depot)
+/** Alle Konten zusammen, schwankende mit erwarteter Rendite. */
+export const totalWealth = ({ target, expected }: MonthPlan) =>
+  Object.values({ ...target, ...expected }).reduce((sum, amount) => sum + amount, 0)
 
 export interface MonthAmountsInput {
   income: number
   investment: number
-  /** alles von Main außer den Abos */
+  /** alle Ausgaben außer den Abos */
   spending: number
 }
 
@@ -69,7 +63,7 @@ export const fetchMonthPlans = (from: string, count: number) => get<MonthPlan[]>
 export const saveMonthAmounts = (month: string, input: MonthAmountsInput) => put<void>(`/months/${month}/amounts`, input)
 export const deleteMonthAmounts = (month: string) => del(`/months/${month}/amounts`)
 
-export const saveMonthBalance = (month: string, input: Balances & { distributed: boolean }) => put<void>(`/months/${month}/balance`, input)
+export const saveMonthBalance = (month: string, input: { balances: Balances; distributed: boolean }) => put<void>(`/months/${month}/balance`, input)
 export const deleteMonthBalance = (month: string) => del(`/months/${month}/balance`)
 
 export const fetchReserves = () => get<Reserve[]>('/reserves')

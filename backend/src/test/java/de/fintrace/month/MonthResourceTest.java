@@ -16,6 +16,7 @@ import io.restassured.http.ContentType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+/** Konten aus der Vorlage: 1 Main, 2 Rückstellungen, 3 Sparkonto, 4 Depot. */
 @QuarkusTest
 class MonthResourceTest {
 
@@ -48,10 +49,10 @@ class MonthResourceTest {
                 .body("month", contains("2090-01", "2090-02", "2090-03", "2090-04"))
                 .body("source", everyItem(equalTo("UNKNOWN")))
                 // Miete + Netflix, ohne den ETF aus der Spar-Kategorie
-                .body("[0].target.main", equalTo(720.0f))
+                .body("[0].target.'1'", equalTo(720.0f))
                 // Rest nach Main, Rückstellungen und Depot: 2500 − 720 − 200 − 500
-                .body("[0].target.savings", equalTo(1080.0f))
-                .body("target.reserves", contains(200.0f, 400.0f, 600.0f, 0.0f));
+                .body("[0].target.'3'", equalTo(1080.0f))
+                .body("target.'2'", contains(200.0f, 400.0f, 600.0f, 0.0f));
     }
 
     @Test
@@ -79,13 +80,13 @@ class MonthResourceTest {
         given().get("/api/months/2090-01?count=4").then()
                 .body("source", contains("MEASURED", "PROJECTED", "PROJECTED", "PROJECTED"))
                 // 2050 + 50 + 400 − 300 Main − 300 Rückstellungen − 500 Depot bleiben fürs Sparkonto
-                .body("target.main", everyItem(equalTo(300.0f)))
-                .body("target.reserves", contains(300.0f, 600.0f, 900.0f, 400.0f))
-                .body("target.depot", contains(6500.0f, 7000.0f, 7500.0f, 8000.0f))
-                .body("target.savings", contains(1400.0f, 2300.0f, 3200.0f, 4300.0f))
-                .body("[1].start.main", equalTo(2000.0f));
+                .body("target.'1'", everyItem(equalTo(300.0f)))
+                .body("target.'2'", contains(300.0f, 600.0f, 900.0f, 400.0f))
+                .body("target.'4'", contains(6500.0f, 7000.0f, 7500.0f, 8000.0f))
+                .body("target.'3'", contains(1400.0f, 2300.0f, 3200.0f, 4300.0f))
+                .body("[1].start.'1'", equalTo(2000.0f));
         // auch ein späterer Einstieg rechnet ab der Bestandsaufnahme
-        given().get("/api/months/2090-03").then().body("[0].target.savings", equalTo(3200.0f));
+        given().get("/api/months/2090-03").then().body("[0].target.'3'", equalTo(3200.0f));
     }
 
     @Test
@@ -97,14 +98,14 @@ class MonthResourceTest {
         balance("2090-01", 266, 306, true);
         given().get("/api/months/2090-01?count=3").then()
                 // Main ist um 26 und Rückstellungen um 106 zu hoch, beides geht aufs Sparkonto
-                .body("target.main", everyItem(equalTo(240.0f)))
-                .body("target.reserves", contains(200.0f, 150.0f, 150.0f))
+                .body("target.'1'", everyItem(equalTo(240.0f)))
+                .body("target.'2'", contains(200.0f, 150.0f, 150.0f))
                 .body("[0].reserveMonths.needed", containsInAnyOrder(150.0f, 50.0f))
-                .body("[0].target.savings", equalTo(532.0f))
-                .body("[0].target.depot", equalTo(6000.0f))
+                .body("[0].target.'3'", equalTo(532.0f))
+                .body("[0].target.'4'", equalTo(6000.0f))
                 // ab dem Folgemonat zählt wieder das Gehalt: 1121 − 500 − 240 − 150 = 231
-                .body("target.savings", contains(532.0f, 763.0f, 994.0f))
-                .body("[2].target.depot", equalTo(7000.0f));
+                .body("target.'3'", contains(532.0f, 763.0f, 994.0f))
+                .body("[2].target.'4'", equalTo(7000.0f));
     }
 
     @Test
@@ -136,7 +137,7 @@ class MonthResourceTest {
     void depotGrowsWithTheReturnOfTheSavingsPlan() {
         budget(1000, 500, 0);
         balance("2090-01", 0, 0, true);
-        given().get("/api/months/2090-01").then().body("[0].depotValue", equalTo(null));
+        given().get("/api/months/2090-01").then().body("[0].expected.size()", equalTo(0));
 
         // Geldmarkt: 2,0 % − 0,1 % Kosten
         post("/api/investment-plans", """
@@ -144,8 +145,8 @@ class MonthResourceTest {
                  "phases":[{"monthlyAmount":500,"years":1}]}""");
         given().get("/api/months/2090-01?count=2").then()
                 // 6000 · 1,019^(1/12) + 500
-                .body("depotValue", contains(6000.0f, 6509.42f))
-                .body("target.depot", contains(6000.0f, 6500.0f));
+                .body("expected.'4'", contains(6000.0f, 6509.42f))
+                .body("target.'4'", contains(6000.0f, 6500.0f));
     }
 
     @Test
@@ -154,9 +155,9 @@ class MonthResourceTest {
         budget(1000, 500, 1200);
         balance("2090-01", 600, 0, false);
         given().get("/api/months/2090-01?count=2").then()
-                .body("[0].target.savings", equalTo(0.0f))
+                .body("[0].target.'3'", equalTo(0.0f))
                 .body("[0].shortfall", equalTo(700.0f))
-                .body("[1].start.main", equalTo(300.0f));
+                .body("[1].start.'1'", equalTo(300.0f));
 
         given().delete("/api/months/2090-01/balance").then().statusCode(204);
         given().delete("/api/months/2090-01/balance").then().statusCode(404);
@@ -172,11 +173,11 @@ class MonthResourceTest {
         balance("2090-01", 2050, 50, false);
         amounts("2090-03", 2000, 0, 5000);
         given().get("/api/months/2090-01?count=5").then()
-                .body("start.main", contains(2050.0f, 2000.0f, 2000.0f, 850.0f, 1900.0f))
-                .body("target.main", contains(300.0f, 300.0f, 5000.0f, 300.0f, 300.0f))
-                .body("target.reserves", contains(350.0f, 550.0f, 750.0f, 150.0f, 150.0f))
-                .body("target.savings", contains(1350.0f, 2200.0f, 0.0f, 0.0f, 950.0f))
-                .body("target.depot", contains(6500.0f, 7000.0f, 7000.0f, 7500.0f, 8000.0f))
+                .body("start.'1'", contains(2050.0f, 2000.0f, 2000.0f, 850.0f, 1900.0f))
+                .body("target.'1'", contains(300.0f, 300.0f, 5000.0f, 300.0f, 300.0f))
+                .body("target.'2'", contains(350.0f, 550.0f, 750.0f, 150.0f, 150.0f))
+                .body("target.'3'", contains(1350.0f, 2200.0f, 0.0f, 0.0f, 950.0f))
+                .body("target.'4'", contains(6500.0f, 7000.0f, 7000.0f, 7500.0f, 8000.0f))
                 .body("shortfall", contains(0.0f, 0.0f, 1150.0f, 100.0f, 0.0f))
                 // Main und was im Vormonat vom Rückstellungskonto bezahlt wird
                 .body("plannedBefore", contains(null, 450.0f, 450.0f, 5750.0f, 450.0f));
@@ -222,7 +223,7 @@ class MonthResourceTest {
     /** Sparkonto 400, Depot 6000. */
     private static void balance(String month, int main, int reserves, boolean distributed) {
         given().contentType(ContentType.JSON).body("""
-                {"main":%d,"reserves":%d,"savings":400,"depot":6000,"distributed":%b}"""
+                {"balances":{"1":%d,"2":%d,"3":400,"4":6000},"distributed":%b}"""
                 .formatted(main, reserves, distributed))
                 .put("/api/months/" + month + "/balance").then().statusCode(204);
     }

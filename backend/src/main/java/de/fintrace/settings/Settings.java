@@ -17,7 +17,7 @@ public class Settings extends PanacheEntityBase {
     @Id
     public Long id;
 
-    /** Vor Abbuchungen ans Überweisen auf Main erinnern. */
+    /** Vor Abbuchungen ans Überweisen aufs Gehaltskonto erinnern. */
     @Column(name = "debit_reminder", nullable = false)
     public boolean debitReminder;
 

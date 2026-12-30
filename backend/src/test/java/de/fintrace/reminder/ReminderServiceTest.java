@@ -139,7 +139,7 @@ class ReminderServiceTest {
         QuarkusTransaction.requiringNew().run(() -> {
             MonthBalance b = new MonthBalance();
             b.month = LocalDate.of(2091, 5, 1);
-            b.main = b.reserves = b.savings = b.depot = BigDecimal.TEN;
+            b.balances.put(1L, BigDecimal.TEN);
             b.persist();
         });
         reminders.remind(LocalDate.of(2091, 4, 30).atTime(9, 0));

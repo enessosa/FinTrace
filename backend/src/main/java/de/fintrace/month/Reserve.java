@@ -108,7 +108,7 @@ public class Reserve extends PanacheEntityBase {
     }
 
     /**
-     * Tag, an dem das Geld auf Main gebraucht wird, {@code null} wenn unbekannt oder schon bezahlt. Bei einem
+     * Tag, an dem das Geld zum Abbuchen gebraucht wird, {@code null} wenn unbekannt oder schon bezahlt. Bei einem
      * überfälligen Posten liegt er in der Vergangenheit.
      */
     public LocalDate nextDebit(LocalDate today) {

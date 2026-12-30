@@ -2,6 +2,7 @@ import { Banner, Checkbox, Dialog, FormControl, SegmentedControl, Stack, TextInp
 import { useState } from 'react'
 import { describeError } from '../api/client'
 import { createReserve, updateReserve, type Reserve } from '../api/months'
+import { incomeName, reserveAccount, useAccounts } from '../lib/accounts'
 import { formatEuro } from '../lib/format'
 import { monthsInclusive } from '../lib/month'
 import MoneyInput, { INVALID_AMOUNT } from './MoneyInput'
@@ -16,6 +17,7 @@ interface ReserveDialogProps {
 }
 
 function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogProps) {
+  const { accounts } = useAccounts()
   const start = reserve?.startMonth ?? startMonth
   const [monthly, setMonthly] = useState(reserve?.monthly ?? false)
   const [debited, setDebited] = useState(reserve?.debited ?? true)
@@ -98,7 +100,9 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
           <FormControl>
             <FormControl.Label>Abbuchungstag (optional)</FormControl.Label>
             <TextInput inputMode="numeric" value={debitDay} placeholder="z. B. 15" onChange={(e) => setDebitDay(e.target.value.trim())} />
-            <FormControl.Caption>Vorher erinnert FinTrace daran, das Geld auf Main zu überweisen.</FormControl.Caption>
+            {reserveAccount(accounts)?.directDebit === false && (
+              <FormControl.Caption>Vorher erinnert FinTrace daran, das Geld auf {incomeName(accounts)} zu überweisen.</FormControl.Caption>
+            )}
             {!dayValid && <FormControl.Validation variant="error">Bitte einen Tag von 1 bis 31 eingeben.</FormControl.Validation>}
           </FormControl>
         )}

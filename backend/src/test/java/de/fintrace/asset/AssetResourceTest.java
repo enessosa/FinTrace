@@ -30,7 +30,7 @@ class AssetResourceTest {
         create("Laptop", "KEEP", "1500", 800);
         create("Privatkredit", "DEBT", "5", 300);
         given().contentType(ContentType.JSON).body("""
-                {"main":200,"reserves":300,"savings":400,"depot":5500,"distributed":true}""")
+                {"balances":{"1":200,"2":300,"3":400,"4":5500},"distributed":true}""")
                 .put("/api/months/2090-01/balance").then().statusCode(204);
         given().contentType(ContentType.JSON).body("""
                 {"name":"KV","amount":150,"alreadySaved":0,"startMonth":"2090-01","monthly":true,"debited":true}""")
@@ -41,7 +41,7 @@ class AssetResourceTest {
                 // Schulden haben keinen Kaufpreis
                 .body("items.purchasePrice", contains(1500.0f, 900.0f, null))
                 .body("accountsMonth", equalTo("2090-01"))
-                .body("accounts.depot", equalTo(5500.0f))
+                .body("accounts.'4'", equalTo(5500.0f))
                 .body("total", equalTo(7800.0f))
                 .body("debts", equalTo(300.0f))
                 .body("reserves", equalTo(150.0f))

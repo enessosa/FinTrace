@@ -1,5 +1,8 @@
 package de.fintrace.month;
 
+import de.fintrace.account.Account;
+import de.fintrace.account.AccountRule;
+import de.fintrace.account.AccountSet;
 import de.fintrace.budget.BudgetItem;
 import de.fintrace.budget.BudgetItemType;
 import de.fintrace.common.ApiException;
@@ -7,7 +10,6 @@ import de.fintrace.common.Money;
 import de.fintrace.investment.InvestmentPlanService;
 import de.fintrace.month.MonthDtos.AmountsRequest;
 import de.fintrace.month.MonthDtos.BalanceRequest;
-import de.fintrace.month.MonthDtos.Balances;
 import de.fintrace.month.MonthDtos.MonthPlan;
 import de.fintrace.month.MonthDtos.ReserveMonth;
 import de.fintrace.month.MonthDtos.ReserveRequest;
@@ -19,11 +21,15 @@ import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.function.Function;
 
@@ -33,6 +39,7 @@ public class MonthService {
     /** So lange wird eine Bestandsaufnahme höchstens hochgerechnet. */
     static final int MAX_PROJECTION_MONTHS = 60;
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
+    private static final BigDecimal ZERO = Money.of(BigDecimal.ZERO);
 
     private final InvestmentPlanService investments;
 
@@ -42,12 +49,15 @@ public class MonthService {
 
     // ---- Prognose ---------------------------------------------------------------------------
 
+    /** Alles, was für jeden Monat gleich ist. */
+    private record Inputs(AccountSet accounts, List<BudgetItem> budget, List<Subscription> subscriptions,
+            List<Reserve> reserves, OptionalDouble marketRate) {
+    }
+
     @Transactional
     public List<MonthPlan> plans(YearMonth from, int count) {
-        List<BudgetItem> budget = BudgetItem.listAll(Sort.by("name"));
-        List<Subscription> subscriptions = Subscription.listActive();
-        List<Reserve> reserves = Reserve.listAll();
-        OptionalDouble depotRate = investments.monthlyRate();
+        Inputs inputs = new Inputs(AccountSet.load(), BudgetItem.listAll(Sort.by("name")), Subscription.listActive(),
+                Reserve.listAll(), investments.monthlyRate());
         List<MonthPlan> result = new ArrayList<>();
         // Ab der letzten Bestandsaufnahme durchrechnen: Was am Monatsende übrig ist, ist der Anfang des nächsten.
         // Beginnt vor dem gefragten Monat, damit auch die Differenz zur vorigen Bestandsaufnahme bekannt ist.
@@ -56,7 +66,7 @@ public class MonthService {
         Projection previous = null;
         YearMonth end = from.plusMonths(count);
         for (YearMonth m = last == null ? from : YearMonth.from(last.month); m.isBefore(end); m = m.plusMonths(1)) {
-            previous = project(m, previous, budget, subscriptions, reserves, depotRate);
+            previous = project(m, previous, inputs);
             if (!m.isBefore(from)) {
                 result.add(previous.plan());
             }
@@ -64,103 +74,198 @@ public class MonthService {
         return result;
     }
 
-    /** @param end Stände am Monatsende, {@code null} wenn der Anfang unbekannt ist */
-    private record Projection(MonthPlan plan, Balances end) {
-        /** Zum Ausgeben eingeplant: Main und die Rückstellungen, die im Monat bezahlt werden. */
-        BigDecimal planned() {
-            return end == null ? null : plan.target().main().add(plan.target().reserves()).subtract(end.reserves());
-        }
-
+    /**
+     * @param end     Stände am Monatsende, {@code null} wenn der Anfang unbekannt ist
+     * @param planned zum Ausgeben eingeplant: Ausgabenkonten und die Rückstellungen, die im Monat bezahlt werden
+     */
+    private record Projection(MonthPlan plan, Map<Long, BigDecimal> end, BigDecimal planned) {
         boolean sinceMeasured() {
             return plan.source() == StartSource.MEASURED || plan.source() == StartSource.MEASURED_DISTRIBUTED;
         }
     }
 
     /**
-     * Im Vormonat ausgegeben: was nach dem Verteilen da war plus neues Gehalt minus was jetzt da ist. Ohne Depot, weil
-     * dessen Wert mit den Kursen schwankt.
+     * Im Vormonat ausgegeben: was nach dem Verteilen da war plus neues Gehalt minus was jetzt da ist. Ohne Konten,
+     * deren Wert mit den Kursen schwankt. {@code null}, wenn seitdem ein Konto mit Guthaben dazugekommen ist: Dann ist
+     * nicht bekannt, was darauf schon vorher lag.
      */
-    private static BigDecimal spent(Balances before, Balances now, BigDecimal income, BigDecimal toDepot) {
-        return withoutDepot(before).add(income).subtract(toDepot).subtract(withoutDepot(now));
+    private static BigDecimal spent(AccountSet accounts, MonthPlan before, Map<Long, BigDecimal> now,
+            BigDecimal income, BigDecimal toMarket) {
+        BigDecimal result = income.subtract(toMarket);
+        for (Account a : accounts.all()) {
+            if (a.marketValued) {
+                continue;
+            }
+            BigDecimal amount = now.getOrDefault(a.id, ZERO);
+            if (!before.target().containsKey(a.id) && amount.signum() != 0) {
+                return null;
+            }
+            result = result.add(before.target().getOrDefault(a.id, ZERO)).subtract(amount);
+        }
+        return result;
     }
 
-    private static BigDecimal withoutDepot(Balances b) {
-        return b.main().add(b.reserves()).add(b.savings());
-    }
-
-    private static Projection project(YearMonth month, Projection previous, List<BudgetItem> budget,
-            List<Subscription> subscriptions, List<Reserve> reserves, OptionalDouble depotRate) {
-        BigDecimal zero = Money.of(BigDecimal.ZERO);
-        Balances previousEnd = previous == null ? null : previous.end();
+    private static Projection project(YearMonth month, Projection previous, Inputs in) {
+        AccountSet accounts = in.accounts();
         // ---- Allgemeiner Plan aus dem Monatsbudget, außer es gibt für den Monat eine Ausnahme
         MonthAmounts once = MonthAmounts.find("month", month.atDay(1)).firstResult();
-        BigDecimal income = once != null ? once.income : sum(budget, i -> i.type == BudgetItemType.INCOME ? i.amount : zero);
-        // Spar-Kategorien gehen ins Depot, alles andere wird von Main ausgegeben.
-        BigDecimal investment = once != null ? once.investment : sum(budget, i -> isSaving(i) ? i.amount : zero);
-        BigDecimal spending = once != null ? once.spending
-                : sum(budget, i -> i.type == BudgetItemType.EXPENSE && !isSaving(i) ? i.amount : zero);
-        BigDecimal charges = sum(subscriptions.stream().flatMap(s -> s.chargesIn(month).stream()).toList(),
-                Charge::amount);
-        BigDecimal mainTarget = charges.add(spending);
+        BigDecimal income = once != null ? once.income
+                : sum(in.budget(), i -> i.type == BudgetItemType.INCOME ? i.amount : ZERO);
+        // Spar-Kategorien werden eingezahlt, alles andere wird ausgegeben.
+        List<BudgetItem> expenses = in.budget().stream().filter(i -> i.type == BudgetItemType.EXPENSE).toList();
+        List<BudgetItem> saving = expenses.stream().filter(MonthService::isSaving).toList();
+        List<BudgetItem> consuming = expenses.stream().filter(i -> !isSaving(i)).toList();
+        BigDecimal investment = once != null ? once.investment : sum(saving, i -> i.amount);
+        BigDecimal spending = once != null ? once.spending : sum(consuming, i -> i.amount);
+        Map<Long, BigDecimal> contributions = scaled(perAccount(saving, accounts.first(AccountRule.CONTRIBUTION),
+                i -> i.amount), investment, accounts.first(AccountRule.CONTRIBUTION));
+        Map<Long, BigDecimal> needs = scaled(perAccount(consuming, accounts.first(AccountRule.SPENDING), i -> i.amount),
+                spending, accounts.first(AccountRule.SPENDING));
+        List<Charge> charges = in.subscriptions().stream().flatMap(s -> s.chargesIn(month).stream()).toList();
+        needs.merge(accounts.first(AccountRule.SPENDING).id, sum(charges, Charge::amount), BigDecimal::add);
 
         // ---- Ausgangslage
         MonthBalance measured = MonthBalance.find("month", month.atDay(1)).firstResult();
         StartSource source;
-        Balances start;
+        Map<Long, BigDecimal> known;
         if (measured != null) {
             source = measured.distributed ? StartSource.MEASURED_DISTRIBUTED : StartSource.MEASURED;
-            start = new Balances(measured.main, measured.reserves, measured.savings, measured.depot);
-        } else if (previousEnd != null) {
+            known = measured.balances;
+        } else if (previous != null && previous.end() != null) {
             source = StartSource.PROJECTED;
-            start = new Balances(previousEnd.main().add(income), previousEnd.reserves(), previousEnd.savings(),
-                    previousEnd.depot());
+            known = previous.end();
         } else {
             source = StartSource.UNKNOWN;
-            start = new Balances(income, zero, zero, zero);
+            known = Map.of();
+        }
+        List<Account> relevant = accounts.all().stream().filter(a -> a.active || known.containsKey(a.id)).toList();
+        Map<Long, BigDecimal> start = new LinkedHashMap<>();
+        for (Account a : relevant) {
+            // Ohne Bestandsaufnahme gilt ein fester Zielbetrag als schon da, sonst fehlte er jeden Monat neu.
+            BigDecimal balance = source == StartSource.UNKNOWN && a.rule == AccountRule.TARGET_AMOUNT ? a.targetAmount
+                    : known.getOrDefault(a.id, ZERO);
+            start.put(a.id, measured == null && a == accounts.income() ? balance.add(income) : balance);
         }
 
         // ---- Rückstellungen: genau so viel, wie für alle Posten gebraucht wird
         YearMonth current = YearMonth.now(ZONE);
-        List<ReserveMonth> reserveMonths = reserves.stream()
+        List<ReserveMonth> reserveMonths = in.reserves().stream()
                 .map(r -> new ReserveMonth(r.id, r.neededIn(month, current, measured != null)))
                 .toList();
-        BigDecimal reservesTarget = sum(reserveMonths, ReserveMonth::needed);
-        BigDecimal reservesEnd = sum(reserves, r -> r.balanceAtEndOf(month, current));
+        Account reserveAccount = accounts.first(AccountRule.RESERVES);
+        Map<Long, BigDecimal> reserved = perAccount(in.reserves(), reserveAccount,
+                r -> r.neededIn(month, current, measured != null));
+        Map<Long, BigDecimal> reservedAtEnd = perAccount(in.reserves(), reserveAccount,
+                r -> r.balanceAtEndOf(month, current));
 
-        // ---- Verteilen: erst Rückstellungen, Depot und Main, der Rest geht aufs Sparkonto
-        // Ist das Gehalt schon verteilt, ist auch die Anlage schon überwiesen.
+        // ---- Verteilen: Jedes Konto bekommt, was seine Regel verlangt, eines den Rest
+        // Ist das Gehalt schon verteilt, ist auch schon eingezahlt.
         boolean distributed = source == StartSource.MEASURED_DISTRIBUTED;
-        BigDecimal toDepot = distributed ? zero : investment;
-        BigDecimal savings = withoutDepot(start).subtract(mainTarget).subtract(reservesTarget).subtract(toDepot);
-        BigDecimal shortfall = savings.negate().max(zero);
-        Balances target = new Balances(mainTarget, reservesTarget, savings.max(zero),
-                start.depot().add(toDepot));
+        Map<Long, BigDecimal> target = new LinkedHashMap<>();
+        Map<Long, BigDecimal> end = new LinkedHashMap<>();
+        for (Account a : relevant) {
+            BigDecimal balance = start.get(a.id);
+            if (!a.active) {
+                // Geld von stillgelegten Konten wird neu verteilt, Wertpapiere bleiben liegen.
+                target.put(a.id, a.marketValued ? balance : ZERO);
+                if (a.marketValued) {
+                    end.put(a.id, balance);
+                }
+                continue;
+            }
+            BigDecimal wanted = switch (a.rule) {
+                case SPENDING -> needs.getOrDefault(a.id, ZERO);
+                case RESERVES -> reserved.getOrDefault(a.id, ZERO);
+                case CONTRIBUTION -> distributed ? balance : balance.add(contributions.getOrDefault(a.id, ZERO));
+                case TARGET_AMOUNT -> a.targetAmount;
+                case REMAINDER -> ZERO;
+            };
+            target.put(a.id, wanted);
+            end.put(a.id, switch (a.rule) {
+                // Am Monatsende ist alles ausgegeben, was für den Monat gedacht war.
+                case SPENDING -> ZERO;
+                case RESERVES -> reservedAtEnd.getOrDefault(a.id, ZERO);
+                default -> wanted;
+            });
+        }
+        BigDecimal rest = total(start).subtract(total(target));
+        BigDecimal shortfall = rest.negate().max(ZERO);
+        target.put(accounts.remainder().id, rest.max(ZERO));
+        end.put(accounts.remainder().id, rest.max(ZERO));
+        BigDecimal planned = ZERO;
+        for (Account a : accounts.active()) {
+            if (a.rule == AccountRule.SPENDING || a.rule == AccountRule.RESERVES) {
+                planned = planned.add(target.get(a.id)).subtract(end.get(a.id));
+            }
+        }
+        // Was fehlt, muss das nächste Gehalt ausgleichen.
+        end.merge(accounts.income().id, shortfall.negate(), BigDecimal::add);
 
-        // Der eingetragene Depotstand ist schon der echte Wert, danach wächst er mit der erwarteten Rendite.
-        BigDecimal depotValue = null;
-        if (depotRate.isPresent()) {
-            BigDecimal before = source == StartSource.PROJECTED
-                    ? previous.plan().depotValue().multiply(BigDecimal.valueOf(1 + depotRate.getAsDouble()))
-                    : start.depot();
-            depotValue = Money.of(before.add(toDepot));
+        // Der eingetragene Stand ist schon der echte Wert, danach wächst er mit der erwarteten Rendite.
+        Map<Long, BigDecimal> expected = new LinkedHashMap<>();
+        BigDecimal toMarket = ZERO;
+        for (Account a : accounts.active()) {
+            if (!a.marketValued) {
+                continue;
+            }
+            BigDecimal contribution = contributions.getOrDefault(a.id, ZERO);
+            toMarket = toMarket.add(contribution);
+            if (in.marketRate().isPresent()) {
+                BigDecimal before = source == StartSource.PROJECTED && previous.plan().expected().containsKey(a.id)
+                        ? previous.plan().expected().get(a.id)
+                                .multiply(BigDecimal.valueOf(1 + in.marketRate().getAsDouble()))
+                        : start.get(a.id);
+                expected.put(a.id, Money.of(distributed ? before : before.add(contribution)));
+            }
         }
 
-        // Bei verteiltem Gehalt ist die Anlage schon im Depot und fehlt deshalb auf den anderen Konten.
-        BigDecimal toDepotBefore = distributed ? investment : zero;
-        MonthPlan plan = new MonthPlan(month, once != null, income, investment,
-                spending, previous == null ? null : previous.planned(),
-                measured == null || previous == null || !previous.sinceMeasured() ? null
-                        : spent(previous.plan().target(), start, income, toDepotBefore), charges, source, start, target,
-                depotValue, shortfall, reserveMonths);
-        // Am Monatsende ist alles ausgegeben, was für den Monat auf Main lag.
-        Balances end = source == StartSource.UNKNOWN ? null
-                : new Balances(shortfall.negate(), reservesEnd, target.savings(),
-                        target.depot());
-        return new Projection(plan, end);
+        // Bei verteiltem Gehalt ist die Anlage schon eingezahlt und fehlt deshalb auf den anderen Konten.
+        BigDecimal spentBefore = measured == null || previous == null || !previous.sinceMeasured() ? null
+                : spent(accounts, previous.plan(), start, income, distributed ? toMarket : ZERO);
+        MonthPlan plan = new MonthPlan(month, once != null, income, investment, spending,
+                previous == null ? null : previous.planned(), spentBefore, sum(charges, Charge::amount), source, start,
+                target, expected, shortfall, reserveMonths);
+        boolean unknown = source == StartSource.UNKNOWN;
+        return new Projection(plan, unknown ? null : end, unknown ? null : planned);
+    }
+
+    /** Summe je Konto. Ohne passendes Konto ist das Ergebnis leer. */
+    private static <T> Map<Long, BigDecimal> perAccount(List<T> values, Account account, Function<T, BigDecimal> amount) {
+        Map<Long, BigDecimal> result = new HashMap<>();
+        if (account != null) {
+            values.forEach(v -> result.merge(account.id, amount.apply(v), BigDecimal::add));
+        }
+        return result;
+    }
+
+    /**
+     * Verteilt den Betrag im selben Verhältnis wie {@code planned}. Eine Ausnahme für einen Monat nennt nur die Summe.
+     * Rundungsreste und Beträge ohne Verhältnis gehen auf {@code first}.
+     */
+    private static Map<Long, BigDecimal> scaled(Map<Long, BigDecimal> planned, BigDecimal amount, Account first) {
+        Map<Long, BigDecimal> result = new HashMap<>();
+        if (first == null) {
+            return result;
+        }
+        BigDecimal sum = total(planned);
+        BigDecimal rest = amount;
+        for (Map.Entry<Long, BigDecimal> e : planned.entrySet()) {
+            if (!e.getKey().equals(first.id) && sum.signum() != 0) {
+                BigDecimal share = amount.multiply(e.getValue()).divide(sum, 2, RoundingMode.DOWN);
+                result.put(e.getKey(), share);
+                rest = rest.subtract(share);
+            }
+        }
+        result.put(first.id, rest);
+        return result;
+    }
+
+    private static BigDecimal total(Map<Long, BigDecimal> amounts) {
+        return amounts.values().stream().reduce(ZERO, BigDecimal::add);
     }
 
     private static boolean isSaving(BudgetItem i) {
-        return i.type == BudgetItemType.EXPENSE && i.category != null && i.category.savings;
+        return i.category != null && i.category.savings;
     }
 
     @Transactional
@@ -187,17 +292,31 @@ public class MonthService {
 
     @Transactional
     public void saveBalance(YearMonth month, BalanceRequest request) {
-        MonthBalance b = MonthBalance.find("month", month.atDay(1)).firstResult();
-        if (b == null) {
-            b = new MonthBalance();
-        }
+        checkBalances(request.balances());
+        MonthBalance existing = MonthBalance.find("month", month.atDay(1)).firstResult();
+        MonthBalance b = existing == null ? new MonthBalance() : existing;
         b.month = month.atDay(1);
-        b.main = Money.of(request.main());
-        b.reserves = Money.of(request.reserves());
-        b.savings = Money.of(request.savings());
-        b.depot = Money.of(request.depot());
+        b.balances.clear();
+        request.balances().forEach((id, amount) -> b.balances.put(id, Money.of(amount)));
         b.distributed = request.distributed();
         b.persist();
+    }
+
+    /** Jedes aktive Konto braucht einen Stand; ins Minus darf nur, wovon abgebucht wird (Dispo). */
+    private static void checkBalances(Map<Long, BigDecimal> balances) {
+        AccountSet accounts = AccountSet.load();
+        for (Account a : accounts.active()) {
+            if (!balances.containsKey(a.id)) {
+                throw ApiException.badRequest("Es fehlt der Stand von „" + a.name + "“");
+            }
+        }
+        balances.forEach((id, amount) -> {
+            Account account = accounts.all().stream().filter(a -> a.id.equals(id)).findFirst()
+                    .orElseThrow(() -> ApiException.badRequest("Konto " + id + " gibt es nicht"));
+            if (amount.signum() < 0 && !account.directDebit) {
+                throw ApiException.badRequest("„" + account.name + "“ kann nicht im Minus sein");
+            }
+        });
     }
 
     @Transactional

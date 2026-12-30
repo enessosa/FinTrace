@@ -6,7 +6,6 @@ import de.fintrace.asset.AssetDtos.BalanceSheet;
 import de.fintrace.common.ApiException;
 import de.fintrace.common.Money;
 import de.fintrace.month.MonthBalance;
-import de.fintrace.month.MonthDtos.Balances;
 import de.fintrace.month.Reserve;
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -34,7 +33,7 @@ public class AssetService {
         if (b != null) {
             YearMonth month = YearMonth.from(b.month);
             YearMonth current = YearMonth.now(ZONE);
-            cash = b.main.add(b.reserves).add(b.savings).add(b.depot);
+            cash = b.balances.values().stream().reduce(cash, BigDecimal::add);
             reserves = Reserve.<Reserve>listAll().stream().map(r -> r.neededIn(month, current, true))
                     .reduce(reserves, BigDecimal::add);
         }
@@ -42,7 +41,7 @@ public class AssetService {
         BigDecimal netWorth = total.subtract(debts).subtract(reserves);
         return new BalanceSheet(items.stream().map(AssetResponse::of).toList(),
                 b == null ? null : YearMonth.from(b.month),
-                b == null ? null : new Balances(b.main, b.reserves, b.savings, b.depot),
+                b == null ? null : b.balances,
                 sellable, keep, debts, reserves, total, netWorth, netWorth.subtract(keep));
     }
 

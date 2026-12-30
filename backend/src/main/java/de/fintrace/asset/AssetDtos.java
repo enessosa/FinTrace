@@ -1,6 +1,5 @@
 package de.fintrace.asset;
 
-import de.fintrace.month.MonthDtos.Balances;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -10,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
 
 public final class AssetDtos {
 
@@ -36,7 +36,7 @@ public final class AssetDtos {
      * Links Konten und Sachwerte, rechts Schulden, Rückstellungen und als Differenz das Reinvermögen.
      *
      * @param accountsMonth Monat der letzten Bestandsaufnahme, {@code null} wenn es keine gibt
-     * @param accounts      Kontostände daraus, sonst {@code null}
+     * @param accounts      Kontostände daraus je Konto (Id), sonst {@code null}
      * @param reserves      Bedarf für Rückstellungen: Geld, das schon verplant ist
      * @param total         Bilanzsumme
      * @param netWorth      total − debts − reserves
@@ -45,7 +45,7 @@ public final class AssetDtos {
     public record BalanceSheet(
             List<AssetResponse> items,
             YearMonth accountsMonth,
-            Balances accounts,
+            Map<Long, BigDecimal> accounts,
             BigDecimal sellable,
             BigDecimal keep,
             BigDecimal debts,

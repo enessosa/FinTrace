@@ -29,7 +29,7 @@ public class MonthAmounts extends PanacheEntityBase {
     @Column(nullable = false, precision = 12, scale = 2)
     public BigDecimal investment;
 
-    /** Alle Ausgaben von Main außer den Abos. */
+    /** Alle Ausgaben außer den Abos. */
     @Column(nullable = false, precision = 12, scale = 2)
     public BigDecimal spending;
 }

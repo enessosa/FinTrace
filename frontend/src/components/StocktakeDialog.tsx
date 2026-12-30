@@ -1,7 +1,9 @@
 import { Banner, Checkbox, Dialog, FormControl, Stack } from '@primer/react'
 import { useState } from 'react'
+import type { Balances } from '../api/accounts'
 import { describeError } from '../api/client'
 import { deleteMonthBalance, saveMonthBalance, type MonthPlan } from '../api/months'
+import { incomeName, shownAccounts, useAccounts } from '../lib/accounts'
 import { addMonths, formatMonth } from '../lib/month'
 import MoneyInput, { INVALID_AMOUNT } from './MoneyInput'
 
@@ -11,23 +13,18 @@ interface StocktakeDialogProps {
   onSaved: () => void
 }
 
-const ACCOUNTS = [
-  { key: 'main', label: 'Main' },
-  { key: 'reserves', label: 'Rückstellungen' },
-  { key: 'savings', label: 'Sparkonto' },
-  { key: 'depot', label: 'Depot' },
-] as const
-
-const EMPTY = { main: 0, reserves: 0, savings: 0, depot: 0 }
-
 /** Kontostände am Ende des Vormonats, sobald das Gehalt da ist. */
 function StocktakeDialog({ plan, onClose, onSaved }: StocktakeDialogProps) {
-  const [amounts, setAmounts] = useState(plan.source === 'UNKNOWN' ? EMPTY : plan.start)
+  const all = useAccounts().accounts
+  const accounts = shownAccounts(all, plan.source === 'UNKNOWN' ? {} : plan.start)
+  const [amounts, setAmounts] = useState<Balances>(() =>
+    Object.fromEntries(accounts.map((a) => [a.id, plan.source === 'UNKNOWN' ? 0 : (plan.start[a.id] ?? 0)])),
+  )
   const [distributed, setDistributed] = useState(plan.source === 'MEASURED_DISTRIBUTED')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
-  const invalid = ACCOUNTS.some((a) => Number.isNaN(amounts[a.key]))
+  const invalid = accounts.some((a) => Number.isNaN(amounts[a.id]))
   const measured = plan.source === 'MEASURED' || plan.source === 'MEASURED_DISTRIBUTED'
 
   async function run(action: () => Promise<unknown>) {
@@ -54,7 +51,7 @@ function StocktakeDialog({ plan, onClose, onSaved }: StocktakeDialogProps) {
         {
           content: 'Speichern',
           buttonType: 'primary',
-          onClick: () => !invalid && run(() => saveMonthBalance(plan.month, { ...amounts, distributed })),
+          onClick: () => !invalid && run(() => saveMonthBalance(plan.month, { balances: amounts, distributed })),
           loading: saving,
           disabled: invalid,
         },
@@ -62,23 +59,23 @@ function StocktakeDialog({ plan, onClose, onSaved }: StocktakeDialogProps) {
     >
       <Stack gap="normal">
         {error !== null && <Banner variant="critical" title="Fehler" hideTitle description={describeError(error)} />}
-        {ACCOUNTS.map((a) => (
-          <FormControl key={a.key}>
-            <FormControl.Label>{a.label}</FormControl.Label>
+        {accounts.map((a) => (
+          <FormControl key={a.id}>
+            <FormControl.Label>{a.name}</FormControl.Label>
             <MoneyInput
-              ariaLabel={a.label}
-              value={amounts[a.key]}
-              onChange={(value) => setAmounts((old) => ({ ...old, [a.key]: value }))}
+              ariaLabel={a.name}
+              value={amounts[a.id]}
+              onChange={(value) => setAmounts((old) => ({ ...old, [a.id]: value }))}
               step={0.01}
-              min={a.key === 'main' ? -Infinity : 0}
+              min={a.directDebit ? -Infinity : 0}
             />
-            {Number.isNaN(amounts[a.key]) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
+            {Number.isNaN(amounts[a.id]) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
           </FormControl>
         ))}
         <FormControl>
           <Checkbox checked={distributed} onChange={(e) => setDistributed(e.target.checked)} />
           <FormControl.Label>Gehalt schon verteilt</FormControl.Label>
-          <FormControl.Caption>Ohne Haken liegt das neue Gehalt noch komplett auf Main.</FormControl.Caption>
+          <FormControl.Caption>Ohne Haken liegt das neue Gehalt noch komplett auf {incomeName(all)}.</FormControl.Caption>
         </FormControl>
       </Stack>
     </Dialog>

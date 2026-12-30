@@ -2,6 +2,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PencilIcon, PlusIcon, TrashIcon } fr
 import { Button, Checkbox, IconButton, Label, SegmentedControl, useConfirm } from '@primer/react'
 import { useCallback, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import type { Account } from '../api/accounts'
 import {
   deleteMonthAmounts,
   deleteReserve,
@@ -21,6 +22,7 @@ import PageHead from '../components/PageHead'
 import ReserveDialog from '../components/ReserveDialog'
 import StatCard from '../components/StatCard'
 import StocktakeDialog from '../components/StocktakeDialog'
+import { contributionLabel, remainderName, shownAccounts, useAccounts } from '../lib/accounts'
 import { formatEuro } from '../lib/format'
 import { addMonths, formatDay, formatMonth, planningMonth, today } from '../lib/month'
 import { useSettings } from '../lib/settings'
@@ -150,15 +152,18 @@ function Targets({ plan, onStocktake }: { plan: MonthPlan; onStocktake: () => vo
   const measured = source === 'MEASURED' || source === 'MEASURED_DISTRIBUTED'
   const now = (balance: number) => measured && <div>Jetzt {formatEuro(balance)}</div>
 
-  const undistributed = source === 'MEASURED'
-  const mainChange = cents(target.main - start.main)
+  const { accounts } = useAccounts()
 
-  /** Main und Rückstellungen haben einen Bedarf, da gibt es zu viel und zu wenig. */
-  const needed = (change: number, surplus = 'zu viel') =>
-    change === 0 ? <Fits /> : <strong>{change < 0 ? `${formatEuro(-change)} ${surplus}` : `${formatEuro(change)} zu wenig`}</strong>
-  /** Depot und Sparkonto bekommen, was geplant ist oder übrig bleibt. */
-  const growing = (change: number) =>
-    change === 0 ? <Fits /> : <strong>{change < 0 ? `${formatEuro(-change)} entnehmen` : `${formatEuro(change)} dazu`}</strong>
+  function hint(a: Account) {
+    if (!known) return undefined
+    const change = cents((target[a.id] ?? 0) - (start[a.id] ?? 0))
+    return (
+      <>
+        {now(start[a.id] ?? 0)}
+        {change === 0 ? <strong className="text-success">Passt</strong> : <strong>{describeChange(a, change, source === 'MEASURED')}</strong>}
+      </>
+    )
+  }
 
   return (
     <>
@@ -169,54 +174,9 @@ function Targets({ plan, onStocktake }: { plan: MonthPlan; onStocktake: () => vo
         </Button>
       </div>
       <div className="grid grid--stats">
-        <StatCard
-          label="Main"
-          value={formatEuro(target.main)}
-          hint={
-            known && (
-              <>
-                {now(start.main)}
-                {needed(mainChange, undistributed ? 'verteilen' : 'zu viel')}
-              </>
-            )
-          }
-        />
-        <StatCard
-          label="Rückstellungen"
-          value={formatEuro(target.reserves)}
-          hint={
-            known && (
-              <>
-                {now(start.reserves)}
-                {needed(cents(target.reserves - start.reserves))}
-              </>
-            )
-          }
-        />
-        <StatCard
-          label="Sparkonto"
-          value={`${known ? '' : '+ '}${formatEuro(target.savings)}`}
-          hint={
-            known && (
-              <>
-                {now(start.savings)}
-                {growing(cents(target.savings - start.savings))}
-              </>
-            )
-          }
-        />
-        <StatCard
-          label="Depot"
-          value={`${known ? '' : '+ '}${formatEuro(target.depot)}`}
-          hint={
-            known && (
-              <>
-                {now(start.depot)}
-                {growing(cents(target.depot - start.depot))}
-              </>
-            )
-          }
-        />
+        {shownAccounts(accounts, start).map((a) => (
+          <StatCard key={a.id} label={a.name} value={`${known || !grows(a) ? '' : '+ '}${formatEuro(target[a.id] ?? 0)}`} hint={hint(a)} />
+        ))}
       </div>
       {plan.spentBefore !== null && (
         <p>
@@ -226,15 +186,21 @@ function Targets({ plan, onStocktake }: { plan: MonthPlan; onStocktake: () => vo
       )}
       {plan.shortfall > 0 && (
         <p className="text-danger">
-          <strong>Es fehlen {formatEuro(plan.shortfall)}.</strong> Gehalt und Sparkonto reichen für diesen Monat nicht.
+          <strong>Es fehlen {formatEuro(plan.shortfall)}.</strong> Gehalt und {remainderName(accounts)} reichen für diesen Monat nicht.
         </p>
       )}
     </>
   )
 }
 
-function Fits() {
-  return <strong className="text-success">Passt</strong>
+/** Diese Konten bekommen, was geplant ist oder übrig bleibt. Die anderen haben einen Bedarf, da gibt es zu viel und zu wenig. */
+const grows = (a: Account) => a.rule === 'CONTRIBUTION' || a.rule === 'REMAINDER'
+
+function describeChange(account: Account, change: number, undistributed: boolean): string {
+  const amount = formatEuro(Math.abs(change))
+  if (grows(account)) return `${amount} ${change < 0 ? 'entnehmen' : 'dazu'}`
+  if (change > 0) return `${amount} zu wenig`
+  return `${amount} ${undistributed && account.receivesIncome ? 'verteilen' : 'zu viel'}`
 }
 
 function SumRow({ label, value, total = false }: { label: ReactNode; value: number; total?: boolean }) {
@@ -248,6 +214,7 @@ function SumRow({ label, value, total = false }: { label: ReactNode; value: numb
 
 /** Aus dem Monatsbudget übernommen, für einzelne Monate änderbar. */
 function MonthlyBox({ plan, onEdit, onReset }: { plan: MonthPlan; onEdit: () => void; onReset: () => void }) {
+  const { accounts } = useAccounts()
   return (
     <Box
       title={plan.amountsOnce ? 'Nur für diesen Monat' : 'Aus dem Monatsbudget'}
@@ -265,7 +232,7 @@ function MonthlyBox({ plan, onEdit, onReset }: { plan: MonthPlan; onEdit: () => 
       }
     >
       <SumRow label={<Link to="/budget">Gehalt</Link>} value={plan.income} />
-      <SumRow label={<Link to="/budget">Ins Depot</Link>} value={plan.investment} />
+      <SumRow label={<Link to="/budget">{contributionLabel(accounts)}</Link>} value={plan.investment} />
       <SumRow label={<Link to="/budget">Ausgaben</Link>} value={plan.spending} />
       <SumRow label={<Link to="/abos">Abos</Link>} value={plan.subscriptionsTotal} />
     </Box>
@@ -311,7 +278,7 @@ function ReserveBox({ plan, reserves, onAdd, onEdit, onDelete, onPaid }: Reserve
           <RowActions name={r.name} onEdit={() => onEdit(r)} onDelete={() => onDelete(r)} />
         </div>
       ))}
-      {visible.length > 0 && <SumRow label="Soll auf Rückstellungen" value={plan.target.reserves} total />}
+      {visible.length > 0 && <SumRow label="Zusammen nötig" value={plan.reserveMonths.reduce((sum, r) => sum + r.needed, 0)} total />}
     </Box>
   )
 }
@@ -348,6 +315,7 @@ interface ForecastProps {
 }
 
 function Forecast({ plans, range, onRange, onSelect }: ForecastProps) {
+  const { accounts } = useAccounts()
   if (plans.length === 0) {
     return (
       <Box title="Prognose">
@@ -355,7 +323,8 @@ function Forecast({ plans, range, onRange, onSelect }: ForecastProps) {
       </Box>
     )
   }
-  const hasReturn = plans[0].depotValue !== null
+  const hasReturn = Object.keys(plans[0].expected).length > 0
+  const shown = shownAccounts(accounts, plans[0].target)
   return (
     <Box title="Prognose: Kontostände am Monatsanfang">
       <div className="box__body">
@@ -371,7 +340,7 @@ function Forecast({ plans, range, onRange, onSelect }: ForecastProps) {
         </div>
         {hasReturn && (
           <p className="small muted" style={{ marginBottom: 0 }}>
-            Depotwert mit der erwarteten Rendite aus dem <Link to="/sparplan">Sparplan</Link>, ohne Garantie.
+            {shown.filter((a) => a.id in plans[0].expected).map((a) => a.name).join(', ')} mit der erwarteten Rendite aus dem <Link to="/sparplan">Sparplan</Link>, ohne Garantie.
           </p>
         )}
       </div>
@@ -380,10 +349,11 @@ function Forecast({ plans, range, onRange, onSelect }: ForecastProps) {
           <thead>
             <tr>
               <th>Monat</th>
-              <th className="num">Main</th>
-              <th className="num">Rückstellungen</th>
-              <th className="num">Sparkonto</th>
-              <th className="num">{hasReturn ? 'Depotwert' : 'Depot'}</th>
+              {shown.map((a) => (
+                <th className="num" key={a.id}>
+                  {a.name}
+                </th>
+              ))}
               <th className="num">Gesamt</th>
             </tr>
           </thead>
@@ -395,13 +365,12 @@ function Forecast({ plans, range, onRange, onSelect }: ForecastProps) {
                     {formatMonth(p.month)}
                   </Button>
                 </td>
-                <td className="num">
-                  {formatEuro(p.target.main)}
-                  {p.shortfall > 0 && <div className="small text-danger">es fehlen {formatEuro(p.shortfall)}</div>}
-                </td>
-                <td className="num">{formatEuro(p.target.reserves)}</td>
-                <td className="num">{formatEuro(p.target.savings)}</td>
-                <td className="num">{formatEuro(p.depotValue ?? p.target.depot)}</td>
+                {shown.map((a) => (
+                  <td className="num" key={a.id}>
+                    {formatEuro(p.expected[a.id] ?? p.target[a.id] ?? 0)}
+                    {a.receivesIncome && p.shortfall > 0 && <div className="small text-danger">es fehlen {formatEuro(p.shortfall)}</div>}
+                  </td>
+                ))}
                 <td className="num">
                   <strong>{formatEuro(totalWealth(p))}</strong>
                 </td>

@@ -1,5 +1,8 @@
 package de.fintrace.reminder;
 
+import de.fintrace.account.Account;
+import de.fintrace.account.AccountRule;
+import de.fintrace.account.AccountSet;
 import de.fintrace.month.MonthBalance;
 import de.fintrace.month.Reserve;
 import de.fintrace.settings.Settings;
@@ -22,8 +25,8 @@ import org.jboss.logging.Logger;
 /**
  * Verschickt die Erinnerungen, die in den {@link Settings} an sind:
  * <ul>
- * <li>vor einer Abbuchung das Geld vom Rückstellungskonto auf Main überweisen. Das Rückstellungskonto ist ein
- * Sparkonto, von dem nicht direkt abgebucht werden kann.
+ * <li>vor einer Abbuchung das Geld aufs Gehaltskonto überweisen, wenn vom Konto der Rückstellungen nicht direkt
+ * abgebucht werden kann.
  * <li>am Monatsende die Kontostände eintragen.
  * </ul>
  */
@@ -69,16 +72,22 @@ public class ReminderService {
     }
 
     private void remindOfDebits(LocalDate today, int daysBefore) throws InterruptedException {
+        AccountSet accounts = QuarkusTransaction.requiringNew().call(AccountSet::load);
+        String to = accounts.income().name;
         List<Reserve> reserves = QuarkusTransaction.requiringNew().call(() -> Reserve.<Reserve>listAll());
         for (Reserve r : reserves) {
+            Account from = accounts.first(AccountRule.RESERVES);
+            if (from == null || from.directDebit) {
+                continue;
+            }
             LocalDate debit = r.nextDebit(today);
             if (debit == null || debit.isBefore(today) || debit.isAfter(today.plusDays(daysBefore))
                     || debit.equals(r.remindedFor)) {
                 continue;
             }
             String amount = NumberFormat.getCurrencyInstance(Locale.GERMANY).format(r.amount);
-            if (send(amount + " auf Main überweisen", "%s ist %s fällig. Bitte %s von Rückstellungen auf Main überweisen."
-                    .formatted(r.name, describe(debit, today), amount))) {
+            if (send(amount + " auf " + to + " überweisen", "%s ist %s fällig. Bitte %s von %s auf %s überweisen."
+                    .formatted(r.name, describe(debit, today), amount, from.name, to))) {
                 QuarkusTransaction.requiringNew().run(() -> Reserve.update("remindedFor = ?1 where id = ?2", debit, r.id));
             }
         }
