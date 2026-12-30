@@ -16,9 +16,15 @@ export interface Settings {
   dueSoonDays: number
   /** danach gilt ein Marktpreis als veraltet */
   staleMonths: number
+  /** z. B. Europe/Berlin, bestimmt, was „heute“ ist */
+  timeZone: string
+  /** Zahlen- und Datumsformat, z. B. de-DE */
+  locale: string
+  /** ISO-Code, Beträge werden nicht umgerechnet */
+  currency: string
 }
 
-/** Wie in der Datenbank (V9__settings.sql), gilt bis die Einstellungen geladen sind. */
+/** Wie in der Datenbank (V9__settings.sql, V13__region.sql), gilt bis die Einstellungen geladen sind. */
 export const DEFAULT_SETTINGS: Settings = {
   debitReminder: true,
   debitDaysBefore: 1,
@@ -28,6 +34,9 @@ export const DEFAULT_SETTINGS: Settings = {
   planningDay: 20,
   dueSoonDays: 14,
   staleMonths: 6,
+  timeZone: 'Europe/Berlin',
+  locale: 'de-DE',
+  currency: 'EUR',
 }
 
 export const fetchSettings = () => get<Settings>('/settings')

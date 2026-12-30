@@ -10,7 +10,7 @@ import {
   YAxis,
 } from 'recharts'
 import type { SimulationResult, YearPoint } from '../api/investment'
-import { formatEuro, formatEuroCompact } from '../lib/format'
+import { formatMoney, formatMoneyCompact } from '../lib/format'
 
 interface TooltipProps {
   active?: boolean
@@ -36,7 +36,7 @@ function SimulationTooltip({ active, payload }: TooltipProps) {
             <span className="legend__line" style={{ background: color }} />
             {label}
           </span>
-          <strong className="num">{formatEuro(value, { cents: false })}</strong>
+          <strong className="num">{formatMoney(value, { cents: false })}</strong>
         </div>
       ))}
     </div>
@@ -63,7 +63,7 @@ function SimulationChart({ result }: { result: SimulationResult }) {
               tickLine={false}
               axisLine={false}
               tick={{ fill: 'var(--fgColor-muted)', fontSize: 12 }}
-              tickFormatter={formatEuroCompact}
+              tickFormatter={formatMoneyCompact}
             />
             <Area
               type="monotone"

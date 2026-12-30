@@ -12,11 +12,9 @@ import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import java.io.IOException;
-import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -34,9 +32,8 @@ import org.jboss.logging.Logger;
 public class ReminderService {
 
     private static final Logger LOG = Logger.getLogger(ReminderService.class);
-    private static final String ZONE = "Europe/Berlin";
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.");
-    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMAN);
+    private static final int FIRST_HOUR = 6;
+    private static final int LAST_HOUR = 21;
     /** So lange wird die Erinnerung am Monatsende nachgeholt, wenn der Versand nicht klappt. */
     private static final int CATCH_UP_DAYS = 2;
 
@@ -51,10 +48,14 @@ public class ReminderService {
     }
 
     /** Stündlich statt einmal am Tag: So kommt die Nachricht auch, wenn ntfy oder FinTrace morgens nicht lief. */
-    @Scheduled(cron = "0 0 6-21 * * ?", timeZone = ZONE, concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
+    @Scheduled(cron = "0 0 * * * ?", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     void check() throws InterruptedException {
-        if (ntfy.enabled()) {
-            remind(LocalDateTime.now(ZoneId.of(ZONE)));
+        if (!ntfy.enabled()) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now(QuarkusTransaction.requiringNew().call(Settings::get).zone());
+        if (now.getHour() >= FIRST_HOUR && now.getHour() <= LAST_HOUR) {
+            remind(now);
         }
     }
 
@@ -64,14 +65,14 @@ public class ReminderService {
             return;
         }
         if (settings.debitReminder) {
-            remindOfDebits(now.toLocalDate(), settings.debitDaysBefore);
+            remindOfDebits(now.toLocalDate(), settings);
         }
         if (settings.balanceReminder) {
             remindOfBalances(now.toLocalDate(), settings);
         }
     }
 
-    private void remindOfDebits(LocalDate today, int daysBefore) throws InterruptedException {
+    private void remindOfDebits(LocalDate today, Settings settings) throws InterruptedException {
         AccountSet accounts = QuarkusTransaction.requiringNew().call(AccountSet::load);
         String to = accounts.income().name;
         List<Reserve> reserves = QuarkusTransaction.requiringNew().call(() -> Reserve.<Reserve>listAll());
@@ -81,13 +82,13 @@ public class ReminderService {
                 continue;
             }
             LocalDate debit = r.nextDebit(today);
-            if (debit == null || debit.isBefore(today) || debit.isAfter(today.plusDays(daysBefore))
+            if (debit == null || debit.isBefore(today) || debit.isAfter(today.plusDays(settings.debitDaysBefore))
                     || debit.equals(r.remindedFor)) {
                 continue;
             }
-            String amount = NumberFormat.getCurrencyInstance(Locale.GERMANY).format(r.amount);
+            String amount = settings.formatMoney(r.amount);
             if (send(amount + " auf " + to + " überweisen", "%s ist %s fällig. Bitte %s von %s auf %s überweisen."
-                    .formatted(r.name, describe(debit, today), amount, from.name, to))) {
+                    .formatted(r.name, describe(debit, today, settings.formatLocale()), amount, from.name, to))) {
                 QuarkusTransaction.requiringNew().run(() -> Reserve.update("remindedFor = ?1 where id = ?2", debit, r.id));
             }
         }
@@ -105,7 +106,7 @@ public class ReminderService {
                 continue;
             }
             if (send("Kontostände eintragen", "Ist dein Gehalt da? Dann trag die Kontostände für %s in FinTrace ein."
-                    .formatted(month.format(MONTH)))) {
+                    .formatted(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", settings.formatLocale()))))) {
                 QuarkusTransaction.requiringNew().run(() -> Settings.update("balanceRemindedFor = ?1", first));
             }
         }
@@ -121,10 +122,10 @@ public class ReminderService {
         }
     }
 
-    private static String describe(LocalDate day, LocalDate today) {
+    private static String describe(LocalDate day, LocalDate today, Locale locale) {
         if (day.equals(today)) {
             return "heute";
         }
-        return day.equals(today.plusDays(1)) ? "morgen" : "am " + day.format(DAY);
+        return day.equals(today.plusDays(1)) ? "morgen" : "am " + day.format(DateTimeFormatter.ofLocalizedPattern("MMdd").localizedBy(locale));
     }
 }

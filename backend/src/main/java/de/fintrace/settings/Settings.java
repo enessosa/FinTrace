@@ -5,7 +5,12 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Currency;
+import java.util.Locale;
 
 /** Die eine Zeile mit allen Einstellungen, angelegt von Flyway. */
 @Entity
@@ -52,7 +57,37 @@ public class Settings extends PanacheEntityBase {
     @Column(name = "balance_reminded_for")
     public LocalDate balanceRemindedFor;
 
+    @Column(name = "time_zone", nullable = false, length = 64)
+    public String timeZone;
+
+    /** Zahlen- und Datumsformat, z. B. {@code de-DE}. */
+    @Column(nullable = false, length = 35)
+    public String locale;
+
+    /** ISO-Code. Beträge werden beim Wechsel nicht umgerechnet. */
+    @Column(nullable = false, length = 3)
+    public String currency;
+
     public static Settings get() {
         return findById(ID);
+    }
+
+    public ZoneId zone() {
+        return ZoneId.of(timeZone);
+    }
+
+    public Locale formatLocale() {
+        return Locale.forLanguageTag(locale);
+    }
+
+    public String formatMoney(BigDecimal amount) {
+        NumberFormat format = NumberFormat.getCurrencyInstance(formatLocale());
+        format.setCurrency(Currency.getInstance(currency));
+        return format.format(amount);
+    }
+
+    /** Heutiges Datum in der eingestellten Zeitzone. */
+    public static LocalDate today() {
+        return LocalDate.now(get().zone());
     }
 }

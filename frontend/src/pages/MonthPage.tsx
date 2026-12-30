@@ -23,7 +23,7 @@ import ReserveDialog from '../components/ReserveDialog'
 import StatCard from '../components/StatCard'
 import StocktakeDialog from '../components/StocktakeDialog'
 import { accountsWithRule, contributionLabel, remainderName, reserveAccount, shownAccounts, useAccounts } from '../lib/accounts'
-import { formatEuro } from '../lib/format'
+import { formatMoney } from '../lib/format'
 import { addMonths, formatDay, formatMonth, planningMonth, today } from '../lib/month'
 import { useSettings } from '../lib/settings'
 import { isOverdue } from '../lib/todos'
@@ -150,7 +150,7 @@ function Targets({ plan, onStocktake }: { plan: MonthPlan; onStocktake: () => vo
   const { start, target, source } = plan
   const known = source !== 'UNKNOWN'
   const measured = source === 'MEASURED' || source === 'MEASURED_DISTRIBUTED'
-  const now = (balance: number) => measured && <div>Jetzt {formatEuro(balance)}</div>
+  const now = (balance: number) => measured && <div>Jetzt {formatMoney(balance)}</div>
 
   const { accounts } = useAccounts()
 
@@ -175,18 +175,18 @@ function Targets({ plan, onStocktake }: { plan: MonthPlan; onStocktake: () => vo
       </div>
       <div className="grid grid--stats">
         {shownAccounts(accounts, start).map((a) => (
-          <StatCard key={a.id} label={a.name} value={`${known || !grows(a) ? '' : '+ '}${formatEuro(target[a.id] ?? 0)}`} hint={hint(a)} />
+          <StatCard key={a.id} label={a.name} value={`${known || !grows(a) ? '' : '+ '}${formatMoney(target[a.id] ?? 0)}`} hint={hint(a)} />
         ))}
       </div>
       {plan.spentBefore !== null && (
         <p>
-          Im {formatMonth(addMonths(plan.month, -1))} ausgegeben: <strong>{formatEuro(plan.spentBefore)}</strong>
-          {plan.plannedBefore !== null && <span className="muted"> (geplant: {formatEuro(plan.plannedBefore)})</span>}
+          Im {formatMonth(addMonths(plan.month, -1))} ausgegeben: <strong>{formatMoney(plan.spentBefore)}</strong>
+          {plan.plannedBefore !== null && <span className="muted"> (geplant: {formatMoney(plan.plannedBefore)})</span>}
         </p>
       )}
       {plan.shortfall > 0 && (
         <p className="text-danger">
-          <strong>Es fehlen {formatEuro(plan.shortfall)}.</strong> Gehalt und {remainderName(accounts)} reichen für diesen Monat nicht.
+          <strong>Es fehlen {formatMoney(plan.shortfall)}.</strong> Gehalt und {remainderName(accounts)} reichen für diesen Monat nicht.
         </p>
       )}
     </>
@@ -197,7 +197,7 @@ function Targets({ plan, onStocktake }: { plan: MonthPlan; onStocktake: () => vo
 const grows = (a: Account) => a.rule === 'CONTRIBUTION' || a.rule === 'REMAINDER'
 
 function describeChange(account: Account, change: number, undistributed: boolean): string {
-  const amount = formatEuro(Math.abs(change))
+  const amount = formatMoney(Math.abs(change))
   if (grows(account)) return `${amount} ${change < 0 ? 'entnehmen' : 'dazu'}`
   if (change > 0) return `${amount} zu wenig`
   return `${amount} ${undistributed && account.receivesIncome ? 'verteilen' : 'zu viel'}`
@@ -207,7 +207,7 @@ function SumRow({ label, value, total = false }: { label: ReactNode; value: numb
   return (
     <div className={`box__row${total ? ' box__row--total' : ''}`}>
       <span className="grow">{label}</span>
-      <span className="num">{formatEuro(value)}</span>
+      <span className="num">{formatMoney(value)}</span>
     </div>
   )
 }
@@ -277,7 +277,7 @@ function ReserveBox({ plan, reserves, onAdd, onEdit, onDelete, onPaid }: Reserve
               {several && ` · ${reserveAccount(accounts, r.accountId)?.name}`}
             </div>
           </span>
-          <span className="num">{formatEuro(needed.get(r.id) ?? 0)}</span>
+          <span className="num">{formatMoney(needed.get(r.id) ?? 0)}</span>
           <RowActions name={r.name} onEdit={() => onEdit(r)} onDelete={() => onDelete(r)} />
         </div>
       ))}
@@ -288,10 +288,10 @@ function ReserveBox({ plan, reserves, onAdd, onEdit, onDelete, onPaid }: Reserve
 
 function describe(r: Reserve): string {
   if (r.dueMonth === null) {
-    if (!r.debited) return `${formatEuro(r.amount)} pro Monat, sammelt sich an`
+    if (!r.debited) return `${formatMoney(r.amount)} pro Monat, sammelt sich an`
     return r.debitDay ? `wird jeden Monat am ${r.debitDay}. abgebucht` : 'wird jeden Monat abgebucht'
   }
-  return `${formatEuro(r.amount)}, fällig ${r.dueDate ? formatDay(r.dueDate) : formatMonth(r.dueMonth)}`
+  return `${formatMoney(r.amount)}, fällig ${r.dueDate ? formatDay(r.dueDate) : formatMonth(r.dueMonth)}`
 }
 
 function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
@@ -370,12 +370,12 @@ function Forecast({ plans, range, onRange, onSelect }: ForecastProps) {
                 </td>
                 {shown.map((a) => (
                   <td className="num" key={a.id}>
-                    {formatEuro(p.expected[a.id] ?? p.target[a.id] ?? 0)}
-                    {a.receivesIncome && p.shortfall > 0 && <div className="small text-danger">es fehlen {formatEuro(p.shortfall)}</div>}
+                    {formatMoney(p.expected[a.id] ?? p.target[a.id] ?? 0)}
+                    {a.receivesIncome && p.shortfall > 0 && <div className="small text-danger">es fehlen {formatMoney(p.shortfall)}</div>}
                   </td>
                 ))}
                 <td className="num">
-                  <strong>{formatEuro(totalWealth(p))}</strong>
+                  <strong>{formatMoney(totalWealth(p))}</strong>
                 </td>
               </tr>
             ))}

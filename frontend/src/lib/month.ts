@@ -1,12 +1,16 @@
-const monthLong = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' })
-const monthShort = new Intl.DateTimeFormat('de-DE', { month: 'short', year: '2-digit' })
-const dayShort = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+import { region } from './region'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-/** Heutiges Datum in Ortszeit (toISOString wäre UTC und nachts einen Tag zurück). */
+/** Heutiges Datum in der eingestellten Zeitzone (toISOString wäre UTC und nachts einen Tag zurück). */
 export function today(now = new Date()): string {
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  const parts = Object.fromEntries(region().isoParts.formatToParts(now).map((p) => [p.type, p.value]))
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
+
+export function addDays(date: string, days: number): string {
+  const [year, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(year, m - 1, d + days)).toISOString().slice(0, 10)
 }
 
 export function currentMonth(now = new Date()): string {
@@ -15,7 +19,7 @@ export function currentMonth(now = new Date()): string {
 
 /** Monat, der gerade geplant wird: Ende des Monats kommt das Gehalt für den nächsten. `planningDay` steht in den Einstellungen. */
 export function planningMonth(planningDay: number, now = new Date()): string {
-  return addMonths(currentMonth(now), now.getDate() >= planningDay ? 1 : 0)
+  return addMonths(currentMonth(now), Number(today(now).slice(8)) >= planningDay ? 1 : 0)
 }
 
 export function addMonths(month: string, delta: number): string {
@@ -33,16 +37,16 @@ export function monthsInclusive(from: string, to: string): number {
 
 export function formatMonth(month: string): string {
   const [year, m] = month.split('-').map(Number)
-  return monthLong.format(new Date(year, m - 1, 1))
+  return region().monthLong.format(new Date(year, m - 1, 1))
 }
 
 /** Kurzform für Achsen, z. B. „Dez. 26“. */
 export function formatMonthShort(month: string): string {
   const [year, m] = month.split('-').map(Number)
-  return monthShort.format(new Date(year, m - 1, 1))
+  return region().monthShort.format(new Date(year, m - 1, 1))
 }
 
 export function formatDay(date: string): string {
   const [year, m, d] = date.split('-').map(Number)
-  return dayShort.format(new Date(year, m - 1, d))
+  return region().day.format(new Date(year, m - 1, d))
 }

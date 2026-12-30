@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { describeError } from '../api/client'
 import { createReserve, updateReserve, type Reserve } from '../api/months'
 import { incomeName, reserveAccount, useAccounts } from '../lib/accounts'
-import { formatEuro } from '../lib/format'
+import { formatMoney } from '../lib/format'
 import { monthsInclusive } from '../lib/month'
 import AccountSelect from './AccountSelect'
 import MoneyInput, { INVALID_AMOUNT } from './MoneyInput'
@@ -124,8 +124,8 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
                 ? 'Die Fälligkeit liegt vor dem ersten Sparmonat.'
                 : amountsValid &&
                   (months === 1
-                    ? `Du legst ${formatEuro(amount - alreadySaved)} in einem Monat zurück.`
-                    : `Du legst ${months} Monate lang rund ${formatEuro((amount - alreadySaved) / months)} zurück.`)}
+                    ? `Du legst ${formatMoney(amount - alreadySaved)} in einem Monat zurück.`
+                    : `Du legst ${months} Monate lang rund ${formatMoney((amount - alreadySaved) / months)} zurück.`)}
             </p>
           </>
         )}

@@ -16,6 +16,10 @@ const THEMES: { value: Theme; label: string }[] = [
   { value: 'dark', label: 'Dunkel' },
 ]
 
+const CURRENCIES = { EUR: 'Euro', CHF: 'Schweizer Franken', USD: 'US-Dollar', GBP: 'Britisches Pfund' }
+const LOCALES = { 'de-DE': 'Deutschland', 'de-AT': 'Österreich', 'de-CH': 'Schweiz', 'en-GB': 'Großbritannien', 'en-US': 'USA' }
+const TIME_ZONES = Object.fromEntries(Intl.supportedValuesOf('timeZone').map((zone) => [zone, zone.replaceAll('_', ' ')]))
+
 type NumberKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings]
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
@@ -36,6 +40,20 @@ function SettingsPage() {
               {format(n)}
             </Select.Option>
           ))}
+      </Select>
+      {caption && <FormControl.Caption>{caption}</FormControl.Caption>}
+    </FormControl>
+  )
+
+  const choice = (key: 'currency' | 'locale' | 'timeZone', label: string, options: Record<string, string>, caption?: string) => (
+    <FormControl>
+      <FormControl.Label>{label}</FormControl.Label>
+      <Select value={settings[key]} onChange={(e) => update({ [key]: e.target.value })}>
+        {Object.entries({ [settings[key]]: settings[key], ...options }).map(([value, text]) => (
+          <Select.Option key={value} value={value}>
+            {text}
+          </Select.Option>
+        ))}
       </Select>
       {caption && <FormControl.Caption>{caption}</FormControl.Caption>}
     </FormControl>
@@ -76,6 +94,13 @@ function SettingsPage() {
               {select('planningDay', 'Nächsten Monat planen', range(1, 31), (n) => `ab dem ${n}.`, 'Ab diesem Tag öffnen Übersicht und Monatsplan den nächsten Monat.')}
               {select('dueSoonDays', 'Fälliges unter „Zu tun“ zeigen', [3, 7, 14, 21, 30], daysBefore)}
               {select('staleMonths', 'Marktpreise prüfen', [3, 6, 12, 24], (n) => `nach ${n} Monaten`)}
+            </Stack>
+          </Box>
+          <Box title="Region" padded>
+            <Stack gap="normal">
+              {choice('currency', 'Währung', CURRENCIES, 'Beträge werden nicht umgerechnet.')}
+              {choice('locale', 'Zahlen und Datum', LOCALES)}
+              {choice('timeZone', 'Zeitzone', TIME_ZONES)}
             </Stack>
           </Box>
           <Box title="Darstellung" padded>

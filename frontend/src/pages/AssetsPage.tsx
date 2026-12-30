@@ -10,7 +10,7 @@ import Loading from '../components/Loading'
 import PageHead from '../components/PageHead'
 import StatCard from '../components/StatCard'
 import { shownAccounts, useAccounts } from '../lib/accounts'
-import { formatEuro, formatPercent } from '../lib/format'
+import { formatMoney, formatPercent } from '../lib/format'
 import { formatDay, formatMonth } from '../lib/month'
 import { useSettings } from '../lib/settings'
 import { isStale } from '../lib/todos'
@@ -60,9 +60,9 @@ function AssetsPage() {
       ) : (
         <>
           <div className="grid grid--stats">
-            <StatCard label="Reinvermögen" value={formatEuro(s.netWorth)} hint="Besitz − Schulden − Rückstellungen" tone={s.netWorth < 0 ? 'danger' : 'default'} />
-            <StatCard label="Davon verfügbar" value={formatEuro(s.available)} hint="ohne Sachen, die du nie verkaufst" tone={s.available < 0 ? 'danger' : 'default'} />
-            <StatCard label="Sachwerte" value={formatEuro(s.sellable + s.keep)} hint={<Change items={s.items.filter((a) => a.kind !== 'DEBT')} />} />
+            <StatCard label="Reinvermögen" value={formatMoney(s.netWorth)} hint="Besitz − Schulden − Rückstellungen" tone={s.netWorth < 0 ? 'danger' : 'default'} />
+            <StatCard label="Davon verfügbar" value={formatMoney(s.available)} hint="ohne Sachen, die du nie verkaufst" tone={s.available < 0 ? 'danger' : 'default'} />
+            <StatCard label="Sachwerte" value={formatMoney(s.sellable + s.keep)} hint={<Change items={s.items.filter((a) => a.kind !== 'DEBT')} />} />
           </div>
 
           <Sheet sheet={s} />
@@ -134,7 +134,7 @@ function Row({ label, value, total = false }: { label: ReactNode; value: number;
   return (
     <div className={`box__row${total ? ' box__row--total' : ''}`}>
       <span className="grow">{label}</span>
-      <span className="num">{formatEuro(value)}</span>
+      <span className="num">{formatMoney(value)}</span>
     </div>
   )
 }
@@ -149,7 +149,7 @@ function Change({ items }: { items: Asset[] }) {
   return (
     <>
       {sign}
-      {formatEuro(change)} ({sign}
+      {formatMoney(change)} ({sign}
       {formatPercent((change / paid) * 100)}) seit Kauf
     </>
   )
@@ -182,12 +182,12 @@ function AssetBox({ title, add, empty, items, onAdd, onEdit, onDelete }: AssetBo
           <span className="grow">
             {a.name} {isStale(a, staleMonths) && <Label variant="attention">Wert prüfen</Label>}
             <div className="muted small">
-              {a.purchasePrice !== null && <>Gekauft für {formatEuro(a.purchasePrice)} · <Change items={[a]} /> · </>}
+              {a.purchasePrice !== null && <>Gekauft für {formatMoney(a.purchasePrice)} · <Change items={[a]} /> · </>}
               Stand {formatDay(a.valuedOn)}
             </div>
             {a.note && <div className="muted small">{a.note}</div>}
           </span>
-          <span className="num">{formatEuro(a.marketValue)}</span>
+          <span className="num">{formatMoney(a.marketValue)}</span>
           <span>
             <IconButton icon={PencilIcon} size="small" variant="invisible" aria-label={`${a.name} bearbeiten`} onClick={() => onEdit(a)} />
             <IconButton icon={TrashIcon} size="small" variant="invisible" aria-label={`${a.name} löschen`} onClick={() => onDelete(a)} />

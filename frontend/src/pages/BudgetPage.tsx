@@ -31,7 +31,7 @@ import Loading from '../components/Loading'
 import PageHead from '../components/PageHead'
 import StatCard from '../components/StatCard'
 import { remainderName, useAccounts } from '../lib/accounts'
-import { formatEuro, formatPercent } from '../lib/format'
+import { formatMoney, formatPercent } from '../lib/format'
 import { useApi } from '../lib/useApi'
 
 type ItemDialogState = { item?: BudgetItem; type: BudgetItemType } | null
@@ -117,16 +117,16 @@ function BudgetPage() {
       ) : (
         <>
           <div className="grid grid--stats">
-            <StatCard label="Einnahmen" icon={ArrowDownIcon} value={formatEuro(s.totalIncome)} hint="pro Monat" />
+            <StatCard label="Einnahmen" icon={ArrowDownIcon} value={formatMoney(s.totalIncome)} hint="pro Monat" />
             <StatCard
               label="Geplante Ausgaben"
               icon={ArrowUpIcon}
-              value={formatEuro(s.totalExpenses)}
+              value={formatMoney(s.totalExpenses)}
               hint="mit Abos und festen Rücklagen"
             />
             <StatCard
               label="Noch frei"
-              value={formatEuro(s.remaining)}
+              value={formatMoney(s.remaining)}
               tone={s.remaining < 0 ? 'danger' : 'success'}
               hint={s.remaining < 0 ? 'Du planst mehr aus, als reinkommt' : `bleibt für ${remainderName(accounts)}`}
             />
@@ -237,7 +237,7 @@ function BudgetPage() {
                     <span className="grow">
                       <Link to={a.to}>{a.label}</Link> <Label variant="secondary">automatisch</Label>
                     </span>
-                    <span className="num">{formatEuro(a.amount)}</span>
+                    <span className="num">{formatMoney(a.amount)}</span>
                     <span style={{ width: 64 }} />
                   </div>
                 ))}
@@ -318,7 +318,7 @@ function ItemRow({ item, category, onEdit, onDelete }: ItemRowProps) {
         {item.type === 'EXPENSE' && <span className="muted small"> · {category?.name ?? 'Ohne Kategorie'}</span>}
         {item.note && <div className="muted small">{item.note}</div>}
       </span>
-      <span className="num">{formatEuro(item.amount)}</span>
+      <span className="num">{formatMoney(item.amount)}</span>
       <IconButton icon={PencilIcon} size="small" variant="invisible" aria-label={`${item.name} bearbeiten`} onClick={onEdit} />
       <IconButton icon={TrashIcon} size="small" variant="invisible" aria-label={`${item.name} löschen`} onClick={onDelete} />
     </div>

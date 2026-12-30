@@ -12,7 +12,8 @@ class SettingsResourceTest {
 
     private static final String JSON = """
             {"debitReminder":%s,"debitDaysBefore":%d,"balanceReminder":true,"balanceDaysBefore":0,"reminderHour":9,\
-            "planningDay":20,"dueSoonDays":14,"staleMonths":6}""";
+            "planningDay":20,"dueSoonDays":14,"staleMonths":6,\
+            "timeZone":"Europe/Berlin","locale":"de-DE","currency":"EUR"}""";
 
     @Test
     void startsWithDefaultsAndSavesChanges() {
@@ -32,6 +33,10 @@ class SettingsResourceTest {
     void rejectsInvalidValues() {
         put(JSON.formatted(true, 99), 400);
         put("{}", 400);
+        String valid = JSON.formatted(true, 1);
+        put(valid.replace("Europe/Berlin", "Europe/Entenhausen"), 400);
+        put(valid.replace("de-DE", "xx-XX"), 400);
+        put(valid.replace("EUR", "XYZ"), 400);
     }
 
     @Test

@@ -3,7 +3,7 @@ import { Button, IconButton, Label } from '@primer/react'
 import { useState } from 'react'
 import { saveAccounts, type Account } from '../api/accounts'
 import { RULES, useAccounts } from '../lib/accounts'
-import { formatEuro } from '../lib/format'
+import { formatMoney } from '../lib/format'
 import { CATEGORY_PALETTE } from '../lib/palette'
 import AccountDialog from './AccountDialog'
 import Box from './Box'
@@ -92,7 +92,7 @@ function AccountsBox() {
               {a.name} {a.receivesIncome && <Label variant="success">Gehalt</Label>} {!a.active && <Label variant="secondary">stillgelegt</Label>}
               <div className="muted small">
                 {RULES[a.rule].label}
-                {a.targetAmount !== null && ` ${formatEuro(a.targetAmount)}`}
+                {a.targetAmount !== null && ` ${formatMoney(a.targetAmount)}`}
                 {a.directDebit && ' · Abbuchung möglich'}
                 {a.marketValued && ' · Wert schwankt'}
               </div>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DEFAULT_SETTINGS, fetchSettings, saveSettings, type Settings } from '../api/settings'
+import { setRegion } from '../lib/region'
 import { SettingsContext } from '../lib/settings'
 import Loading from './Loading'
 
@@ -9,9 +10,13 @@ function SettingsProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<unknown>(null)
 
   useEffect(() => {
-    fetchSettings().then(setSettings, (err: unknown) => {
+    const show = (loaded: Settings) => {
+      setRegion(loaded)
+      setSettings(loaded)
+    }
+    fetchSettings().then(show, (err: unknown) => {
       setError(err)
-      setSettings(DEFAULT_SETTINGS)
+      show(DEFAULT_SETTINGS)
     })
   }, [])
 
@@ -22,11 +27,13 @@ function SettingsProvider({ children }: { children: ReactNode }) {
         error,
         update: async (change: Partial<Settings>) => {
           const next = { ...settings, ...change }
+          setRegion(next)
           setSettings(next)
           setError(null)
           try {
             await saveSettings(next)
           } catch (err) {
+            setRegion(settings)
             setSettings(settings)
             setError(err)
           }

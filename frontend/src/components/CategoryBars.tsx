@@ -1,4 +1,4 @@
-import { formatEuro, formatPercent } from '../lib/format'
+import { formatMoney, formatPercent } from '../lib/format'
 
 export interface BarDatum {
   key: string
@@ -23,7 +23,7 @@ function CategoryBars({ data }: { data: BarDatum[] }) {
             <div className="hbar__fill" style={{ width: `${max > 0 ? (d.value / max) * 100 : 0}%`, background: d.color }} />
           </div>
           <span className="small num">
-            {formatEuro(d.value)}
+            {formatMoney(d.value)}
             {d.share !== undefined && <span className="muted"> · {formatPercent(d.share)}</span>}
           </span>
         </div>

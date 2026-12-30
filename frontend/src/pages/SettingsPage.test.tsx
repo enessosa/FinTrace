@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, fetchNotificationStatus, saveSettings, sendTestNotification } from '../api/settings'
 import SettingsProvider from '../components/SettingsProvider'
+import { formatMoney } from '../lib/format'
+import { setRegion } from '../lib/region'
 import SettingsPage from './SettingsPage'
 
 vi.mock('../api/settings', async (original) => {
@@ -29,7 +31,10 @@ const renderPage = () =>
 
 describe('SettingsPage', () => {
   beforeEach(() => vi.clearAllMocks())
-  afterEach(() => localStorage.clear())
+  afterEach(() => {
+    localStorage.clear()
+    setRegion(DEFAULT_SETTINGS)
+  })
 
   it('saves every change at once', async () => {
     renderPage()
@@ -38,6 +43,17 @@ describe('SettingsPage', () => {
     fireEvent.click(screen.getByLabelText('Vor Abbuchungen ans Überweisen erinnern'))
     expect(saveSettings).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, debitDaysBefore: 3, debitReminder: false })
     await waitFor(() => expect(screen.queryByLabelText('Wann')).not.toBeInTheDocument())
+  })
+
+  it('changes the currency for all amounts', async () => {
+    renderPage()
+    fireEvent.change(await screen.findByLabelText('Währung'), { target: { value: 'CHF' } })
+    expect(saveSettings).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, currency: 'CHF' })
+    expect(formatMoney(1).replace(/\s/g, ' ')).toBe('1,00 CHF')
+    vi.mocked(saveSettings).mockRejectedValueOnce(new Error('kaputt'))
+    fireEvent.change(screen.getByLabelText('Währung'), { target: { value: 'USD' } })
+    expect(await screen.findByText(/kaputt/)).toBeInTheDocument()
+    expect(formatMoney(1).replace(/\s/g, ' ')).toBe('1,00 CHF')
   })
 
   it('goes back to the old value when saving fails', async () => {

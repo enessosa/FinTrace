@@ -8,7 +8,7 @@ import {
   type BillingCycle,
   type Subscription,
 } from '../api/subscriptions'
-import { formatEuro } from '../lib/format'
+import { formatMoney } from '../lib/format'
 import { CYCLE_LABELS, monthlyCost, yearlyCost } from '../lib/subscriptions'
 import AccountSelect from './AccountSelect'
 import MoneyInput, { INVALID_AMOUNT } from './MoneyInput'
@@ -89,7 +89,7 @@ function SubscriptionDialog({ subscription, knownCategories, onClose, onSaved }:
           </FormControl>
         </Stack>
         <p className="small muted" style={{ margin: 0 }}>
-          Entspricht {formatEuro(monthlyCost(amount, cycle))} pro Monat bzw. {formatEuro(yearlyCost(amount, cycle))} pro
+          Entspricht {formatMoney(monthlyCost(amount, cycle))} pro Monat bzw. {formatMoney(yearlyCost(amount, cycle))} pro
           Jahr.
         </p>
         <FormControl>

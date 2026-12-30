@@ -1,7 +1,7 @@
 import { PlusIcon, TrashIcon } from '@primer/octicons-react'
 import { Button, CounterLabel, IconButton, Label } from '@primer/react'
 import type { Phase } from '../api/investment'
-import { formatEuro, formatYears } from '../lib/format'
+import { formatMoney, formatYears } from '../lib/format'
 import { MAX_YEARS, phaseTimeline, totalYears } from '../lib/plan'
 import MoneyInput from './MoneyInput'
 
@@ -32,9 +32,9 @@ function PhaseEditor({ phases, onChange }: PhaseEditorProps) {
               key={seg.index}
               className={`timeline__seg${seg.monthlyAmount === 0 ? ' timeline__seg--zero' : ''}`}
               style={{ flexGrow: seg.years || 1, flexBasis: 0 }}
-              title={`Phase ${seg.index + 1}: ${range(seg.startYear, seg.endYear)}, ${formatEuro(seg.monthlyAmount, { cents: false })}/Monat`}
+              title={`Phase ${seg.index + 1}: ${range(seg.startYear, seg.endYear)}, ${formatMoney(seg.monthlyAmount, { cents: false })}/Monat`}
             >
-              {formatEuro(seg.monthlyAmount, { cents: false })} · {seg.years || '–'} J.
+              {formatMoney(seg.monthlyAmount, { cents: false })} · {seg.years || '–'} J.
             </div>
           ))}
         </div>
@@ -50,7 +50,7 @@ function PhaseEditor({ phases, onChange }: PhaseEditorProps) {
           </div>
           <div className="phase__slider">
             <label htmlFor={`phase-amount-${seg.index}`}>
-              Rate / Monat <strong>{formatEuro(seg.monthlyAmount, { cents: false })}</strong>
+              Rate / Monat <strong>{formatMoney(seg.monthlyAmount, { cents: false })}</strong>
             </label>
             <input
               id={`phase-amount-${seg.index}`}

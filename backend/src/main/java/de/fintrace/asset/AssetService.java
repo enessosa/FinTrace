@@ -7,18 +7,16 @@ import de.fintrace.common.ApiException;
 import de.fintrace.common.Money;
 import de.fintrace.month.MonthBalance;
 import de.fintrace.month.Reserve;
+import de.fintrace.settings.Settings;
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.List;
 
 @ApplicationScoped
 public class AssetService {
-
-    private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
 
     @Transactional
     public BalanceSheet balanceSheet() {
@@ -32,7 +30,7 @@ public class AssetService {
         BigDecimal reserves = cash;
         if (b != null) {
             YearMonth month = YearMonth.from(b.month);
-            YearMonth current = YearMonth.now(ZONE);
+            YearMonth current = YearMonth.from(Settings.today());
             cash = b.balances.values().stream().reduce(cash, BigDecimal::add);
             reserves = Reserve.<Reserve>listAll().stream().map(r -> r.neededIn(month, current, true))
                     .reduce(reserves, BigDecimal::add);

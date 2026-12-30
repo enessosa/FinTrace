@@ -1,3 +1,5 @@
+import { region } from './region'
+
 /**
  * Liest eine Zahl mit Komma oder Punkt als Dezimaltrennzeichen, unabhängig von der Browsersprache.
  * Tausendertrennzeichen sind erlaubt, solange sie eindeutig sind („1.234,56“, „1,234.56“, „1.234.567“).
@@ -19,7 +21,7 @@ export function parseAmount(input: string, decimals = 2): number {
   return Number(`${whole.replaceAll(separator, '')}.${fraction || 0}`)
 }
 
-/** Zahl für das Eingabefeld, mit Komma und ohne Tausendertrennzeichen. */
+/** Zahl für das Eingabefeld, mit dem eingestellten Dezimaltrennzeichen und ohne Tausendertrennzeichen. */
 export function formatAmount(value: number): string {
-  return Number.isFinite(value) ? String(value).replace('.', ',') : ''
+  return Number.isFinite(value) ? String(value).replace('.', region().decimalSeparator) : ''
 }

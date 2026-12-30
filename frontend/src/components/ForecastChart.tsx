@@ -2,7 +2,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import type { Account } from '../api/accounts'
 import { totalWealth, type MonthPlan } from '../api/months'
 import { shownAccounts, useAccounts } from '../lib/accounts'
-import { formatEuro } from '../lib/format'
+import { formatMoney } from '../lib/format'
 import { formatMonth, formatMonthShort } from '../lib/month'
 
 interface Series {
@@ -49,7 +49,7 @@ function ForecastTooltip({ active, payload, series }: TooltipProps) {
             <LineKey {...line} />
             {line.label}
           </span>
-          <strong className="num">{formatEuro(line.value(plan))}</strong>
+          <strong className="num">{formatMoney(line.value(plan))}</strong>
         </div>
       ))}
     </div>
@@ -82,7 +82,7 @@ function ForecastChart({ plans }: { plans: MonthPlan[] }) {
               tickLine={false}
               axisLine={false}
               tick={{ fill: 'var(--fgColor-muted)', fontSize: 12 }}
-              tickFormatter={(value: number) => formatEuro(value, { cents: false })}
+              tickFormatter={(value: number) => formatMoney(value, { cents: false })}
             />
             <Tooltip content={<ForecastTooltip series={series} />} cursor={{ stroke: 'var(--borderColor-emphasis)' }} />
             {series.map((line) => (

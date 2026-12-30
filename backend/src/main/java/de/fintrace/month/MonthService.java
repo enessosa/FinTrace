@@ -15,6 +15,7 @@ import de.fintrace.month.MonthDtos.ReserveMonth;
 import de.fintrace.month.MonthDtos.ReserveRequest;
 import de.fintrace.month.MonthDtos.ReserveResponse;
 import de.fintrace.month.MonthDtos.StartSource;
+import de.fintrace.settings.Settings;
 import de.fintrace.subscription.Subscription;
 import de.fintrace.subscription.Subscription.Charge;
 import io.quarkus.panache.common.Sort;
@@ -24,7 +25,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -38,7 +38,6 @@ public class MonthService {
 
     /** So lange wird eine Bestandsaufnahme höchstens hochgerechnet. */
     static final int MAX_PROJECTION_MONTHS = 60;
-    private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
     private static final BigDecimal ZERO = Money.of(BigDecimal.ZERO);
 
     private final InvestmentPlanService investments;
@@ -51,13 +50,13 @@ public class MonthService {
 
     /** Alles, was für jeden Monat gleich ist. */
     private record Inputs(AccountSet accounts, List<BudgetItem> budget, List<Subscription> subscriptions,
-            List<Reserve> reserves, OptionalDouble marketRate) {
+            List<Reserve> reserves, OptionalDouble marketRate, YearMonth current) {
     }
 
     @Transactional
     public List<MonthPlan> plans(YearMonth from, int count) {
         Inputs inputs = new Inputs(AccountSet.load(), BudgetItem.listAll(Sort.by("name")), Subscription.listActive(),
-                Reserve.listAll(), investments.monthlyRate());
+                Reserve.listAll(), investments.monthlyRate(), YearMonth.from(Settings.today()));
         List<MonthPlan> result = new ArrayList<>();
         // Ab der letzten Bestandsaufnahme durchrechnen: Was am Monatsende übrig ist, ist der Anfang des nächsten.
         // Beginnt vor dem gefragten Monat, damit auch die Differenz zur vorigen Bestandsaufnahme bekannt ist.
@@ -149,7 +148,7 @@ public class MonthService {
         }
 
         // ---- Rückstellungen: genau so viel, wie für alle Posten gebraucht wird
-        YearMonth current = YearMonth.now(ZONE);
+        YearMonth current = in.current();
         List<ReserveMonth> reserveMonths = in.reserves().stream()
                 .map(r -> new ReserveMonth(r.id, r.neededIn(month, current, measured != null)))
                 .toList();

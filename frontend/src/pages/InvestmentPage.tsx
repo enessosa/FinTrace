@@ -25,7 +25,7 @@ import PageHead from '../components/PageHead'
 import PhaseEditor from '../components/PhaseEditor'
 import SimulationChart from '../components/SimulationChart'
 import StatCard from '../components/StatCard'
-import { formatEuro, formatPercent } from '../lib/format'
+import { formatMoney, formatPercent } from '../lib/format'
 import { DEFAULT_DRAFT, newestPlan, validateDraft } from '../lib/plan'
 import { useApi } from '../lib/useApi'
 import { useDebounced } from '../lib/useDebounced'
@@ -201,22 +201,22 @@ function InvestmentPage() {
           {result ? (
             <>
               <div className="grid grid--stats" style={{ opacity: stale ? 0.6 : 1, transition: 'opacity .15s' }}>
-                <StatCard label="Eingezahlt" value={formatEuro(result.totalDeposits, { cents: false })} hint={`über ${result.totalYears} Jahre`} />
+                <StatCard label="Eingezahlt" value={formatMoney(result.totalDeposits, { cents: false })} hint={`über ${result.totalYears} Jahre`} />
                 <StatCard
                   label="Erwarteter Endwert"
                   icon={GraphIcon}
-                  value={formatEuro(result.finalExpected, { cents: false })}
+                  value={formatMoney(result.finalExpected, { cents: false })}
                   tone="success"
-                  hint={`${profit >= 0 ? '+' : ''}${formatEuro(profit, { cents: false })} Rendite`}
+                  hint={`${profit >= 0 ? '+' : ''}${formatMoney(profit, { cents: false })} Rendite`}
                 />
                 <StatCard
                   label="Inflationsbereinigt"
-                  value={formatEuro(result.finalExpectedReal, { cents: false })}
+                  value={formatMoney(result.finalExpectedReal, { cents: false })}
                   hint={`Kaufkraft heute bei ${formatPercent(draft.inflationRate)} Inflation`}
                 />
                 <StatCard
                   label="Bandbreite (10–90 %)"
-                  value={`${formatEuro(result.finalP10, { cents: false })} – ${formatEuro(result.finalP90, { cents: false })}`}
+                  value={`${formatMoney(result.finalP10, { cents: false })} – ${formatMoney(result.finalP90, { cents: false })}`}
                   hint="80 % der simulierten Verläufe liegen hier"
                 />
               </div>
@@ -373,11 +373,11 @@ function YearTable({ result }: { result: SimulationResult }) {
                 <td>
                   {p.year} {result.phaseBoundaries.includes(p.year) && <Label variant="accent">Phasenwechsel</Label>}
                 </td>
-                <td className="num">{formatEuro(p.deposits, { cents: false })}</td>
-                <td className="num">{formatEuro(p.expected, { cents: false })}</td>
-                <td className="num">{formatEuro(p.expectedReal, { cents: false })}</td>
-                <td className="num">{formatEuro(p.p10, { cents: false })}</td>
-                <td className="num">{formatEuro(p.p90, { cents: false })}</td>
+                <td className="num">{formatMoney(p.deposits, { cents: false })}</td>
+                <td className="num">{formatMoney(p.expected, { cents: false })}</td>
+                <td className="num">{formatMoney(p.expectedReal, { cents: false })}</td>
+                <td className="num">{formatMoney(p.p10, { cents: false })}</td>
+                <td className="num">{formatMoney(p.p90, { cents: false })}</td>
               </tr>
             ))}
           </tbody>

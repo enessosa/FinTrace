@@ -12,7 +12,7 @@ import ForecastChart from '../components/ForecastChart'
 import PageHead from '../components/PageHead'
 import StatCard from '../components/StatCard'
 import { remainderName, shownAccounts, useAccounts } from '../lib/accounts'
-import { formatEuro, formatPercent } from '../lib/format'
+import { formatMoney, formatPercent } from '../lib/format'
 import { formatMonth, planningMonth } from '../lib/month'
 import { useSettings } from '../lib/settings'
 import { buildTodos, type Todo } from '../lib/todos'
@@ -45,20 +45,20 @@ function OverviewPage() {
       <div className="grid grid--stats">
         <StatCard
           label="Reinvermögen"
-          value={s ? formatEuro(s.netWorth) : '–'}
+          value={s ? formatMoney(s.netWorth) : '–'}
           hint={<Link to="/werte">Zur Bilanz</Link>}
           tone={s && s.netWorth < 0 ? 'danger' : 'default'}
         />
-        <StatCard label="Alle Konten in 1 Jahr" value={inOneYear ? formatEuro(totalWealth(inOneYear), { cents: false }) : '–'} hint="erwartet, ohne Garantie" />
+        <StatCard label="Alle Konten in 1 Jahr" value={inOneYear ? formatMoney(totalWealth(inOneYear), { cents: false }) : '–'} hint="erwartet, ohne Garantie" />
         <StatCard
           label="Noch frei / Monat"
-          value={b ? formatEuro(b.remaining) : '–'}
+          value={b ? formatMoney(b.remaining) : '–'}
           tone={b && b.remaining < 0 ? 'danger' : 'success'}
           hint={b && (b.remaining < 0 ? 'Du planst mehr aus, als reinkommt' : `bleibt für ${remainderName(accounts)}`)}
         />
         <StatCard
           label="Abos / Monat"
-          value={subs.data ? formatEuro(subs.data.monthlyTotal) : '–'}
+          value={subs.data ? formatMoney(subs.data.monthlyTotal) : '–'}
           hint={subs.data && <Link to="/abos">{subs.data.activeCount === 1 ? '1 aktives Abo' : `${subs.data.activeCount} aktive Abos`}</Link>}
         />
       </div>
@@ -137,7 +137,7 @@ function Accounts({ plan }: { plan: MonthPlan }) {
         <div className="box__row" key={a.id}>
           <span className="swatch" style={{ background: a.color }} aria-hidden />
           <span className="grow">{a.name}</span>
-          <span className="num">{formatEuro(plan.target[a.id] ?? 0)}</span>
+          <span className="num">{formatMoney(plan.target[a.id] ?? 0)}</span>
         </div>
       ))}
     </Box>

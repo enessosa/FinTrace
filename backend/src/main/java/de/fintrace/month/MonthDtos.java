@@ -1,5 +1,6 @@
 package de.fintrace.month;
 
+import de.fintrace.settings.Settings;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -10,7 +11,6 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 
@@ -56,7 +56,7 @@ public final class MonthDtos {
         static ReserveResponse of(Reserve r) {
             return new ReserveResponse(r.id, r.name, r.amount, r.alreadySaved, r.start(), r.monthly, r.debited, r.debitDay,
                     r.monthly ? null : r.due(), r.dueDate,
-                    r.paidOn, r.nextDebit(LocalDate.now(ZoneId.of("Europe/Berlin"))), r.accountId);
+                    r.paidOn, r.nextDebit(Settings.today()), r.accountId);
         }
     }
 

@@ -71,7 +71,7 @@ class ReminderServiceTest {
         QuarkusTransaction.requiringNew().run(() -> {
             Reserve.deleteById(id);
             MonthBalance.deleteAll();
-            Settings.update("debitReminder = true, debitDaysBefore = 1, balanceReminder = true, balanceRemindedFor = null");
+            Settings.update("debitReminder = true, debitDaysBefore = 1, balanceReminder = true, balanceRemindedFor = null, locale = 'de-DE', currency = 'EUR'");
         });
     }
 
@@ -102,6 +102,14 @@ class ReminderServiceTest {
         } finally {
             QuarkusTransaction.requiringNew().run(() -> Account.update("directDebit = false where rule = ?1", AccountRule.RESERVES));
         }
+    }
+
+    @Test
+    void usesTheFormatOfTheRegion() throws Exception {
+        change("locale = 'de-CH', currency = 'CHF', debitDaysBefore = 3");
+        reminders.remind(DEBIT.minusDays(3).atTime(9, 0));
+        assertEquals("CHF 146.29 auf Main überweisen", messages.getFirst().get("title").asString().replace('\u00a0', ' '));
+        assertTrue(messages.getFirst().get("message").asString().contains("am 15.03."));
     }
 
     @Test

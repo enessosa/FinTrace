@@ -1,5 +1,5 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
-import { formatEuro, formatPercent } from '../lib/format'
+import { formatMoney, formatPercent } from '../lib/format'
 
 export interface DonutDatum {
   key: string
@@ -24,7 +24,7 @@ function DonutTooltip({ active, payload }: TooltipProps) {
           <span className="swatch" style={{ background: d.color }} />
           {d.label}
         </span>
-        <strong className="num">{formatEuro(d.value)}</strong>
+        <strong className="num">{formatMoney(d.value)}</strong>
       </div>
       <div className="muted">{formatPercent(d.share)} der Ausgaben</div>
     </div>
@@ -61,7 +61,7 @@ function CategoryDonut({ data, total }: { data: DonutDatum[]; total: number }) {
             Ausgaben
           </text>
           <text x="50%" y="56%" textAnchor="middle" className="donut-center donut-center--value">
-            {formatEuro(total, { cents: false })}
+            {formatMoney(total, { cents: false })}
           </text>
           <Tooltip content={<DonutTooltip />} />
         </PieChart>

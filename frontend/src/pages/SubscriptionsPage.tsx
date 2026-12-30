@@ -9,7 +9,7 @@ import Loading from '../components/Loading'
 import PageHead from '../components/PageHead'
 import StatCard from '../components/StatCard'
 import SubscriptionDialog from '../components/SubscriptionDialog'
-import { formatEuro } from '../lib/format'
+import { formatMoney } from '../lib/format'
 import { visibleSubscriptions, type SubscriptionFilter, type SubscriptionSort } from '../lib/sortSubscriptions'
 import { activeTotals, CYCLE_LABELS } from '../lib/subscriptions'
 import { seriesColor } from '../lib/palette'
@@ -72,8 +72,8 @@ function SubscriptionsPage() {
 
       {s && (
         <div className="grid grid--stats">
-          <StatCard label="Pro Monat" icon={CalendarIcon} value={formatEuro(s.monthlyTotal)} hint="alle aktiven Abos" />
-          <StatCard label="Pro Jahr" icon={CalendarIcon} value={formatEuro(s.yearlyTotal)} />
+          <StatCard label="Pro Monat" icon={CalendarIcon} value={formatMoney(s.monthlyTotal)} hint="alle aktiven Abos" />
+          <StatCard label="Pro Jahr" icon={CalendarIcon} value={formatMoney(s.yearlyTotal)} />
           <StatCard
             label="Aktive Abos"
             icon={CreditCardIcon}
@@ -84,7 +84,7 @@ function SubscriptionsPage() {
             label="Teuerstes Abo"
             icon={FlameIcon}
             value={s.mostExpensive?.name ?? '–'}
-            hint={s.mostExpensive ? `${formatEuro(s.mostExpensive.yearlyCost)} pro Jahr` : undefined}
+            hint={s.mostExpensive ? `${formatMoney(s.mostExpensive.yearlyCost)} pro Jahr` : undefined}
           />
         </div>
       )}
@@ -143,9 +143,9 @@ function SubscriptionsPage() {
                         {sub.note && <div className="small muted">{sub.note}</div>}
                       </td>
                       <td>{CYCLE_LABELS[sub.billingCycle]}</td>
-                      <td className="num">{formatEuro(sub.amount)}</td>
-                      <td className="num">{formatEuro(sub.monthlyCost)}</td>
-                      <td className="num">{formatEuro(sub.yearlyCost)}</td>
+                      <td className="num">{formatMoney(sub.amount)}</td>
+                      <td className="num">{formatMoney(sub.monthlyCost)}</td>
+                      <td className="num">{formatMoney(sub.yearlyCost)}</td>
                       <td className="actions">
                         <IconButton icon={PencilIcon} size="small" variant="invisible" aria-label={`${sub.name} bearbeiten`} onClick={() => setDialog({ subscription: sub })} />
                         <IconButton icon={TrashIcon} size="small" variant="invisible" aria-label={`${sub.name} löschen`} onClick={() => remove(sub)} />
@@ -156,8 +156,8 @@ function SubscriptionsPage() {
                 <tfoot>
                   <tr>
                     <td colSpan={3}>Summe aktive</td>
-                    <td className="num">{formatEuro(totals.monthly)}</td>
-                    <td className="num">{formatEuro(totals.yearly)}</td>
+                    <td className="num">{formatMoney(totals.monthly)}</td>
+                    <td className="num">{formatMoney(totals.yearly)}</td>
                     <td />
                   </tr>
                 </tfoot>

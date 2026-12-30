@@ -3,8 +3,8 @@ import type { Asset } from '../api/assets'
 import type { MonthPlan, Reserve } from '../api/months'
 import type { Settings } from '../api/settings'
 import { incomeName, remainderName, reserveAccount } from './accounts'
-import { formatEuro } from './format'
-import { addMonths, currentMonth, formatDay, formatMonth, today } from './month'
+import { formatMoney } from './format'
+import { addDays, addMonths, currentMonth, formatDay, formatMonth, today } from './month'
 
 export interface Todo {
   title: string
@@ -13,11 +13,7 @@ export interface Todo {
   urgent?: boolean
 }
 
-function inDays(days: number): string {
-  const date = new Date()
-  date.setDate(date.getDate() + days)
-  return today(date)
-}
+const inDays = (days: number) => addDays(today(), days)
 
 export function isStale(asset: Asset, staleMonths: number): boolean {
   return asset.valuedOn.slice(0, 7) < addMonths(currentMonth(), -staleMonths)
@@ -43,7 +39,7 @@ function transfers(accounts: Account[], { start, target }: MonthPlan): string {
   return accounts
     .map((a) => ({ label: a.name, change: Math.round(((target[a.id] ?? 0) - (start[a.id] ?? 0)) * 100) / 100 }))
     .filter((a) => a.change !== 0)
-    .map((a) => `${a.label} ${a.change < 0 ? '−' : '+'}${formatEuro(Math.abs(a.change))}`)
+    .map((a) => `${a.label} ${a.change < 0 ? '−' : '+'}${formatMoney(Math.abs(a.change))}`)
     .join(' · ')
 }
 
@@ -51,7 +47,7 @@ export function buildTodos(accounts: Account[], plan: MonthPlan, reserves: Reser
   const todos: Todo[] = []
   if (plan.shortfall > 0) {
     todos.push({
-      title: `Es fehlen ${formatEuro(plan.shortfall)}`,
+      title: `Es fehlen ${formatMoney(plan.shortfall)}`,
       detail: `Gehalt und ${remainderName(accounts)} reichen für ${formatMonth(plan.month)} nicht.`,
       to: '/monat',
       urgent: true,
@@ -67,7 +63,7 @@ export function buildTodos(accounts: Account[], plan: MonthPlan, reserves: Reser
   const needsTransfer = (r: Reserve) => reserveAccount(accounts, r.accountId)?.directDebit === false
   for (const r of reserves.filter((r) => needsTransfer(r) && isDebitedSoon(r, settings.debitDaysBefore))) {
     todos.push({
-      title: `${formatEuro(r.amount)} auf ${incomeName(accounts)} überweisen`,
+      title: `${formatMoney(r.amount)} auf ${incomeName(accounts)} überweisen`,
       detail: `Von ${reserveAccount(accounts, r.accountId)!.name}, ${r.name} wird am ${formatDay(r.nextDebit!)} abgebucht.`,
       to: '/monat',
     })
@@ -77,7 +73,7 @@ export function buildTodos(accounts: Account[], plan: MonthPlan, reserves: Reser
     const overdue = isOverdue(r)
     const transfer = needsTransfer(r) ? ` Vorher von ${reserveAccount(accounts, r.accountId)!.name} auf ${incomeName(accounts)} überweisen.` : ''
     todos.push({
-      title: `${r.name}: ${formatEuro(r.amount)}`,
+      title: `${r.name}: ${formatMoney(r.amount)}`,
       detail: overdue ? `War fällig ${due}. Schon bezahlt? Dann abhaken.` : `Fällig ${due}.${transfer}`,
       to: '/monat',
       urgent: overdue,

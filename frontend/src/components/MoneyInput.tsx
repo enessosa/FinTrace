@@ -1,6 +1,7 @@
 import { TextInput } from '@primer/react'
 import { useState, type KeyboardEvent } from 'react'
 import { formatAmount, parseAmount } from '../lib/parseAmount'
+import { region } from '../lib/region'
 
 export const INVALID_AMOUNT = 'Bitte einen gültigen Betrag eingeben, z. B. 1234,56.'
 
@@ -31,7 +32,7 @@ function parseSigned(input: string, decimals: number): number {
 function MoneyInput({
   value,
   onChange,
-  suffix = '€',
+  suffix = region().currencySymbol,
   step = 1,
   min = 0,
   max = Infinity,
