@@ -162,6 +162,26 @@ class MonthResourceTest {
         given().delete("/api/months/2090-01/balance").then().statusCode(404);
     }
 
+    /** Hält die Ergebnisse über mehrere Monate fest: ansparen, Ausnahme, zu wenig Geld und wieder erholen. */
+    @Test
+    void forecastCarriesReservesExceptionsAndShortfallsForward() {
+        budget(2000, 500, 300);
+        post("/api/reserves", """
+                {"name":"KV","amount":150,"alreadySaved":0,"startMonth":"2090-01","monthly":true,"debited":true}""");
+        reserve("Steuer", 600, "2090-01", "2090-03");
+        balance("2090-01", 2050, 50, false);
+        amounts("2090-03", 2000, 0, 5000);
+        given().get("/api/months/2090-01?count=5").then()
+                .body("start.main", contains(2050.0f, 2000.0f, 2000.0f, 850.0f, 1900.0f))
+                .body("target.main", contains(300.0f, 300.0f, 5000.0f, 300.0f, 300.0f))
+                .body("target.reserves", contains(350.0f, 550.0f, 750.0f, 150.0f, 150.0f))
+                .body("target.savings", contains(1350.0f, 2200.0f, 0.0f, 0.0f, 950.0f))
+                .body("target.depot", contains(6500.0f, 7000.0f, 7000.0f, 7500.0f, 8000.0f))
+                .body("shortfall", contains(0.0f, 0.0f, 1150.0f, 100.0f, 0.0f))
+                // Main und was im Vormonat vom Rückstellungskonto bezahlt wird
+                .body("plannedBefore", contains(null, 450.0f, 450.0f, 5750.0f, 450.0f));
+    }
+
     @Test
     void invalidInputIsRejected() {
         given().get("/api/months/2090-13").then().statusCode(400);
