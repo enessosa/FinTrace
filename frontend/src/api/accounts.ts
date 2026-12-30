@@ -1,4 +1,4 @@
-import { get } from './client'
+import { get, put } from './client'
 
 /** Ausgaben des Monats / Bedarf der Rückstellungen / Stand plus Spar-Kategorien / fester Zielbetrag / der Rest */
 export type AccountRule = 'SPENDING' | 'RESERVES' | 'CONTRIBUTION' | 'TARGET_AMOUNT' | 'REMAINDER'
@@ -24,3 +24,6 @@ export interface Account {
 export type Balances = Record<number, number>
 
 export const fetchAccounts = () => get<Account[]>('/accounts')
+
+/** Ersetzt alle Konten. Neue haben im Entwurf eine negative Id und bekommen beim Speichern eine echte. */
+export const saveAccounts = (accounts: Account[]) => put<Account[]>('/accounts', accounts.map((a) => ({ ...a, id: a.id < 0 ? null : a.id })))

@@ -334,6 +334,9 @@ public class MonthService {
 
     @Transactional
     public ReserveResponse createReserve(ReserveRequest request) {
+        if (AccountSet.load().first(AccountRule.RESERVES) == null) {
+            throw ApiException.conflict("Leg in den Einstellungen zuerst ein Konto für Rückstellungen an");
+        }
         Reserve r = new Reserve();
         apply(r, request);
         r.persist();

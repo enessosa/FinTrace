@@ -16,6 +16,14 @@ export const activeAccounts = (accounts: Account[]) => accounts.filter((a) => a.
 /** Aktive Konten und stillgelegte, auf denen laut diesen Ständen noch Geld liegt. */
 export const shownAccounts = (accounts: Account[], ...balances: Balances[]) => accounts.filter((a) => a.active || balances.some((b) => b[a.id]))
 
+export const RULES: Record<AccountRule, { label: string; caption: string }> = {
+  SPENDING: { label: 'Ausgaben', caption: 'Soll: Abos und Ausgaben des Monats.' },
+  RESERVES: { label: 'Rückstellungen', caption: 'Soll: was alle Rückstellungen am Monatsanfang brauchen.' },
+  CONTRIBUTION: { label: 'Einzahlung', caption: 'Soll: bisheriger Stand plus Spar-Kategorien aus dem Monatsbudget.' },
+  TARGET_AMOUNT: { label: 'Fester Zielbetrag', caption: 'Soll: immer derselbe Betrag, z. B. ein Notgroschen.' },
+  REMAINDER: { label: 'Rest', caption: 'Soll: alles, was die anderen Konten nicht brauchen.' },
+}
+
 const nameOf = (account: Account | undefined, fallback: string) => account?.name ?? fallback
 
 export const incomeName = (accounts: Account[]) => nameOf(activeAccounts(accounts).find((a) => a.receivesIncome), 'das Gehaltskonto')

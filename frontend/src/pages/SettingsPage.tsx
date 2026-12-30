@@ -2,6 +2,7 @@ import { Banner, Button, Checkbox, FormControl, SegmentedControl, Select, Stack,
 import { useState } from 'react'
 import { describeError } from '../api/client'
 import { fetchNotificationStatus, sendTestNotification, type Settings } from '../api/settings'
+import AccountsBox from '../components/AccountsBox'
 import Box from '../components/Box'
 import ErrorBanner from '../components/ErrorBanner'
 import PageHead from '../components/PageHead'
@@ -42,7 +43,7 @@ function SettingsPage() {
 
   return (
     <>
-      <PageHead title="Einstellungen" description="Änderungen werden sofort gespeichert." />
+      <PageHead title="Einstellungen" description="Änderungen werden sofort gespeichert, nur Konten speicherst du zusammen." />
       <ErrorBanner error={error ?? status.error} />
 
       <div className="grid grid--two">
@@ -82,6 +83,7 @@ function SettingsPage() {
           </Box>
         </div>
       </div>
+      <AccountsBox />
     </>
   )
 }

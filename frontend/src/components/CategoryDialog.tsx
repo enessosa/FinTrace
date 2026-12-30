@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { createCategory, updateCategory, type BudgetCategory } from '../api/budget'
 import { describeError } from '../api/client'
 import { CATEGORY_PALETTE, seriesColor } from '../lib/palette'
-
+import ColorPicker from './ColorPicker'
 
 interface CategoryDialogProps {
   category?: BudgetCategory
@@ -51,27 +51,7 @@ function CategoryDialog({ category, nextSortOrder, onClose, onSaved }: CategoryD
         </FormControl>
         <FormControl>
           <FormControl.Label>Farbe</FormControl.Label>
-          <Stack direction="horizontal" gap="condensed" wrap="wrap" align="center">
-            {CATEGORY_PALETTE.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={`Farbe ${c}`}
-                aria-pressed={color === c}
-                onClick={() => setColor(c)}
-                style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: 6,
-                  background: c,
-                  cursor: 'pointer',
-                  border: color === c ? '2px solid var(--fgColor-default)' : '2px solid transparent',
-                  outline: '1px solid var(--borderColor-default)',
-                }}
-              />
-            ))}
-            <input type="color" aria-label="Eigene Farbe" value={color} onChange={(e) => setColor(e.target.value)} />
-          </Stack>
+          <ColorPicker color={color} onChange={setColor} />
         </FormControl>
         <FormControl>
           <Checkbox checked={savings} onChange={(e) => setSavings(e.target.checked)} />
