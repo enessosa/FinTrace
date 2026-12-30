@@ -17,12 +17,14 @@ public final class BudgetDtos {
             @NotBlank @Size(max = 80) String name,
             @NotNull @Pattern(regexp = "^#[0-9a-fA-F]{6}$", message = "Farbe im Format #rrggbb") String color,
             Boolean savings,
-            Integer sortOrder) {
+            Integer sortOrder,
+            Long accountId) {
     }
 
-    public record CategoryResponse(Long id, String name, String color, boolean savings, int sortOrder) {
+    public record CategoryResponse(Long id, String name, String color, boolean savings, int sortOrder,
+            Long accountId) {
         static CategoryResponse of(BudgetCategory c) {
-            return new CategoryResponse(c.id, c.name, c.color, c.savings, c.sortOrder);
+            return new CategoryResponse(c.id, c.name, c.color, c.savings, c.sortOrder, c.accountId);
         }
     }
 

@@ -24,12 +24,16 @@ public class BudgetCategory extends PanacheEntityBase {
     @Column(nullable = false, length = 7)
     public String color;
 
-    /** Beträge dieser Kategorie zählen zur Sparquote. */
+    /** Beträge dieser Kategorie zählen zur Sparquote und werden eingezahlt statt ausgegeben. */
     @Column(nullable = false)
     public boolean savings;
 
     @Column(name = "sort_order", nullable = false)
     public int sortOrder;
+
+    /** Zugeordnetes Konto, {@code null} für das erste aktive Konto mit passender Regel. */
+    @Column(name = "account_id")
+    public Long accountId;
 
     public static List<BudgetCategory> listOrdered() {
         return listAll(Sort.by("sortOrder").and("name"));

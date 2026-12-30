@@ -22,7 +22,7 @@ const sub = (id: number, name: string, yearlyCost: number, active = true): Subsc
   category: null,
   startDate: null,
   active,
-  note: null,
+  note: null, accountId: null,
   monthlyCost: yearlyCost / 12,
   yearlyCost,
 })

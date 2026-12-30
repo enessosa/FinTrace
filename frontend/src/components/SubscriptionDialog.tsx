@@ -10,6 +10,7 @@ import {
 } from '../api/subscriptions'
 import { formatEuro } from '../lib/format'
 import { CYCLE_LABELS, monthlyCost, yearlyCost } from '../lib/subscriptions'
+import AccountSelect from './AccountSelect'
 import MoneyInput, { INVALID_AMOUNT } from './MoneyInput'
 
 interface SubscriptionDialogProps {
@@ -27,6 +28,7 @@ function SubscriptionDialog({ subscription, knownCategories, onClose, onSaved }:
   const [startDate, setStartDate] = useState(subscription?.startDate ?? '')
   const [active, setActive] = useState(subscription?.active ?? true)
   const [note, setNote] = useState(subscription?.note ?? '')
+  const [accountId, setAccountId] = useState(subscription?.accountId ?? null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
@@ -42,6 +44,7 @@ function SubscriptionDialog({ subscription, knownCategories, onClose, onSaved }:
       startDate: startDate || null,
       active,
       note: note.trim() || null,
+      accountId,
     }
     try {
       if (subscription) await updateSubscription(subscription.id, input)
@@ -104,6 +107,7 @@ function SubscriptionDialog({ subscription, knownCategories, onClose, onSaved }:
             ))}
           </datalist>
         </FormControl>
+        <AccountSelect rule="SPENDING" value={accountId} onChange={setAccountId} />
         <FormControl>
           <FormControl.Label>Startdatum</FormControl.Label>
           <TextInput type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />

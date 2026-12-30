@@ -64,18 +64,18 @@ export function buildTodos(accounts: Account[], plan: MonthPlan, reserves: Reser
     if (detail) todos.push({ title: 'Geld umbuchen', detail, to: '/monat' })
   }
   // Kann vom Konto direkt abgebucht werden, ist nichts zu überweisen.
-  const needsTransfer = reserveAccount(accounts)?.directDebit === false
-  for (const r of reserves.filter((r) => needsTransfer && isDebitedSoon(r, settings.debitDaysBefore))) {
+  const needsTransfer = (r: Reserve) => reserveAccount(accounts, r.accountId)?.directDebit === false
+  for (const r of reserves.filter((r) => needsTransfer(r) && isDebitedSoon(r, settings.debitDaysBefore))) {
     todos.push({
       title: `${formatEuro(r.amount)} auf ${incomeName(accounts)} überweisen`,
-      detail: `Von ${reserveAccount(accounts)!.name}, ${r.name} wird am ${formatDay(r.nextDebit!)} abgebucht.`,
+      detail: `Von ${reserveAccount(accounts, r.accountId)!.name}, ${r.name} wird am ${formatDay(r.nextDebit!)} abgebucht.`,
       to: '/monat',
     })
   }
   for (const r of reserves.filter((r) => isDueSoon(r, settings.dueSoonDays))) {
     const due = r.dueDate ? formatDay(r.dueDate) : formatMonth(r.dueMonth!)
     const overdue = isOverdue(r)
-    const transfer = needsTransfer ? ` Vorher von ${reserveAccount(accounts)!.name} auf ${incomeName(accounts)} überweisen.` : ''
+    const transfer = needsTransfer(r) ? ` Vorher von ${reserveAccount(accounts, r.accountId)!.name} auf ${incomeName(accounts)} überweisen.` : ''
     todos.push({
       title: `${r.name}: ${formatEuro(r.amount)}`,
       detail: overdue ? `War fällig ${due}. Schon bezahlt? Dann abhaken.` : `Fällig ${due}.${transfer}`,

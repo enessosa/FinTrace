@@ -6,6 +6,8 @@ import de.fintrace.budget.BudgetDtos.CategoryTotal;
 import de.fintrace.budget.BudgetDtos.ItemRequest;
 import de.fintrace.budget.BudgetDtos.ItemResponse;
 import de.fintrace.budget.BudgetDtos.Summary;
+import de.fintrace.account.AccountRule;
+import de.fintrace.account.AccountSet;
 import de.fintrace.common.ApiException;
 import de.fintrace.common.Money;
 import de.fintrace.month.Reserve;
@@ -172,6 +174,8 @@ public class BudgetService {
         c.name = r.name().trim();
         c.color = r.color().toLowerCase();
         c.savings = Boolean.TRUE.equals(r.savings());
+        c.accountId = AccountSet.checkAssignment(r.accountId(),
+                c.savings ? AccountRule.CONTRIBUTION : AccountRule.SPENDING);
         c.sortOrder = r.sortOrder() == null ? 0 : r.sortOrder();
     }
 

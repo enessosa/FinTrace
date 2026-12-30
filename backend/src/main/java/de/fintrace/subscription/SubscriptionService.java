@@ -1,5 +1,7 @@
 package de.fintrace.subscription;
 
+import de.fintrace.account.AccountRule;
+import de.fintrace.account.AccountSet;
 import de.fintrace.common.ApiException;
 import de.fintrace.subscription.SubscriptionDtos.CategoryCost;
 import de.fintrace.subscription.SubscriptionDtos.SubscriptionRequest;
@@ -102,5 +104,6 @@ public class SubscriptionService {
         s.startDate = r.startDate();
         s.active = r.active() == null || r.active();
         s.note = r.note();
+        s.accountId = AccountSet.checkAssignment(r.accountId(), AccountRule.SPENDING);
     }
 }

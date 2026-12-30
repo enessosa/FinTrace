@@ -6,9 +6,11 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 
+import de.fintrace.budget.BudgetCategory;
 import de.fintrace.budget.BudgetItem;
 import de.fintrace.month.MonthBalance;
 import de.fintrace.month.Reserve;
+import de.fintrace.subscription.Subscription;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
@@ -34,6 +36,8 @@ class AccountResourceTest {
             MonthBalance.deleteAll();
             Reserve.deleteAll();
             BudgetItem.deleteAll();
+            Subscription.deleteAll();
+            BudgetCategory.update("accountId = null");
         });
         save(MAIN, RESERVES, SAVINGS, DEPOT).statusCode(200).body("id", contains(1, 2, 3, 4));
     }
@@ -102,6 +106,53 @@ class AccountResourceTest {
     }
 
     @Test
+    void worksWithSixAccountsAndAssignments() {
+        String household = account(null, "Haushalt", "SPENDING", "\"directDebit\":true");
+        String emergency = account(null, "Notgroschen", "TARGET_AMOUNT", "\"targetAmount\":3000");
+        List<Integer> ids = save(MAIN, RESERVES, SAVINGS, DEPOT, household, emergency).statusCode(200)
+                .extract().path("id");
+        int home = ids.get(4);
+        int food = given().get("/api/budget/categories").path("find { it.name == 'Lebensmittel' }.id");
+        int saving = given().get("/api/budget/categories").path("find { it.savings }.id");
+        assign(food, 4).statusCode(400);
+        assign(food, home).statusCode(200).body("accountId", equalTo(home));
+        item("Gehalt", 4000, "INCOME", null);
+        item("Miete", 1000, "EXPENSE", null);
+        item("Essen", 400, "EXPENSE", (long) food);
+        item("ETF", 500, "EXPENSE", (long) saving);
+        subscription("Netflix", 20, null);
+        subscription("Strom", 50, home);
+        given().contentType(ContentType.JSON).body("""
+                {"name":"KV","amount":150,"alreadySaved":0,"startMonth":"2090-01","monthly":true,"debited":true,
+                 "accountId":2}""").post("/api/reserves").then().statusCode(201);
+        given().contentType(ContentType.JSON).body("""
+                {"balances":{"1":4100,"2":0,"3":1000,"4":5000,"%d":100,"%d":2500},"distributed":false}"""
+                .formatted(home, ids.get(5))).put("/api/months/2090-01/balance").then().statusCode(204);
+
+        given().get("/api/months/2090-01?count=2").then()
+                .body("target.'1'", contains(1020.0f, 1020.0f))
+                .body("target.'2'", contains(150.0f, 150.0f))
+                // 12.700 minus alles andere, danach 4.000 Gehalt minus 2.120
+                .body("target.'3'", contains(2580.0f, 4460.0f))
+                .body("target.'4'", contains(5500.0f, 6000.0f))
+                .body("target.'" + home + "'", contains(450.0f, 450.0f))
+                .body("target.'" + ids.get(5) + "'", contains(3000.0f, 3000.0f))
+                .body("[1].plannedBefore", equalTo(1620.0f));
+
+        // Eine Ausnahme nennt nur die Summe, sie wird im Verhältnis 1000 zu 400 verteilt
+        given().contentType(ContentType.JSON).body("{\"income\":4000,\"investment\":500,\"spending\":700}")
+                .put("/api/months/2090-02/amounts").then().statusCode(204);
+        given().get("/api/months/2090-02").then()
+                .body("[0].target.'1'", equalTo(520.0f))
+                .body("[0].target.'" + home + "'", equalTo(250.0f))
+                .body("[0].target.'3'", equalTo(5160.0f));
+        given().delete("/api/months/2090-02/amounts").then().statusCode(204);
+
+        save(MAIN, RESERVES, SAVINGS, DEPOT).statusCode(409)
+                .body("message", containsString("„Haushalt“ ist noch zugeordnet: Lebensmittel, Strom"));
+    }
+
+    @Test
     void invalidCombinationsAreExplained() {
         String second = account(null, "Zweitkonto", "SPENDING", "\"receivesIncome\":true,\"directDebit\":true");
         rejected("das Gehalt bekommen, gerade sind es 2", MAIN, RESERVES, SAVINGS, DEPOT, second);
@@ -158,6 +209,18 @@ class AccountResourceTest {
     private static ValidatableResponse balance(String balances) {
         return given().contentType(ContentType.JSON).body("{\"balances\":{" + balances + "},\"distributed\":true}")
                 .put("/api/months/2090-01/balance").then();
+    }
+
+    private static ValidatableResponse assign(int category, int account) {
+        return given().contentType(ContentType.JSON).body("""
+                {"name":"Lebensmittel","color":"#f47230","savings":false,"sortOrder":2,"accountId":%d}"""
+                .formatted(account)).put("/api/budget/categories/" + category).then();
+    }
+
+    private static void subscription(String name, int amount, Integer account) {
+        given().contentType(ContentType.JSON).body("""
+                {"name":"%s","amount":%d,"billingCycle":"MONTHLY","startDate":"2090-01-10","accountId":%d}"""
+                .formatted(name, amount, account)).post("/api/subscriptions").then().statusCode(201);
     }
 
     private static void item(String name, int amount, String type, Long category) {

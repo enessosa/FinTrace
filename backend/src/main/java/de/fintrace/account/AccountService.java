@@ -2,12 +2,15 @@ package de.fintrace.account;
 
 import de.fintrace.account.AccountDtos.AccountRequest;
 import de.fintrace.account.AccountDtos.AccountResponse;
+import de.fintrace.budget.BudgetCategory;
 import de.fintrace.common.ApiException;
 import de.fintrace.common.Money;
 import de.fintrace.month.Reserve;
+import de.fintrace.subscription.Subscription;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -43,10 +46,14 @@ public class AccountService {
             if (a == null) {
                 throw ApiException.notFound("Konto", r.id());
             }
+            if (a.id != null && (!r.active() || r.rule() != a.rule)) {
+                ensureUnassigned(a);
+            }
             apply(a, r, i + 1);
             a.persist();
         }
         for (Account removed : old.values()) {
+            ensureUnassigned(removed);
             if (hasBalances(removed)) {
                 throw ApiException.conflict("„" + removed.name
                         + "“ kommt in Bestandsaufnahmen vor. Leg das Konto still, statt es zu löschen.");
@@ -98,6 +105,17 @@ public class AccountService {
         long count = active.stream().filter(filter).count();
         if (count != 1) {
             throw ApiException.badRequest("Genau ein aktives Konto muss " + what + ", gerade sind es " + count);
+        }
+    }
+
+    /** Sonst würde stillschweigend ein anderes Konto gelten. */
+    private static void ensureUnassigned(Account a) {
+        List<String> assigned = new ArrayList<>();
+        BudgetCategory.<BudgetCategory>list("accountId", a.id).forEach(c -> assigned.add(c.name));
+        Subscription.<Subscription>list("accountId", a.id).forEach(s -> assigned.add(s.name));
+        Reserve.<Reserve>list("accountId", a.id).forEach(r -> assigned.add(r.name));
+        if (!assigned.isEmpty()) {
+            throw ApiException.conflict("„" + a.name + "“ ist noch zugeordnet: " + String.join(", ", assigned));
         }
     }
 

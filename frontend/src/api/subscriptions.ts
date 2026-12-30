@@ -12,13 +12,15 @@ export interface Subscription {
   startDate: string | null
   active: boolean
   note: string | null
+  /** zugeordnetes Konto, null = erstes mit passender Regel */
+  accountId: number | null
   monthlyCost: number
   yearlyCost: number
 }
 
 export type SubscriptionInput = Pick<
   Subscription,
-  'name' | 'amount' | 'billingCycle' | 'category' | 'startDate' | 'active' | 'note'
+  'name' | 'amount' | 'billingCycle' | 'category' | 'startDate' | 'active' | 'note' | 'accountId'
 >
 
 export interface SubscriptionCategoryCost {

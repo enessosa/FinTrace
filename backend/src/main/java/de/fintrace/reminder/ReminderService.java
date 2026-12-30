@@ -76,7 +76,7 @@ public class ReminderService {
         String to = accounts.income().name;
         List<Reserve> reserves = QuarkusTransaction.requiringNew().call(() -> Reserve.<Reserve>listAll());
         for (Reserve r : reserves) {
-            Account from = accounts.first(AccountRule.RESERVES);
+            Account from = accounts.resolve(r.accountId, AccountRule.RESERVES);
             if (from == null || from.directDebit) {
                 continue;
             }

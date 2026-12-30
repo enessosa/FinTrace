@@ -20,15 +20,16 @@ public final class SubscriptionDtos {
             @Size(max = 80) String category,
             LocalDate startDate,
             Boolean active,
-            @Size(max = 500) String note) {
+            @Size(max = 500) String note,
+            Long accountId) {
     }
 
     public record SubscriptionResponse(Long id, String name, BigDecimal amount, BillingCycle billingCycle,
             String category, LocalDate startDate, boolean active, String note, BigDecimal monthlyCost,
-            BigDecimal yearlyCost) {
+            BigDecimal yearlyCost, Long accountId) {
         static SubscriptionResponse of(Subscription s) {
             return new SubscriptionResponse(s.id, s.name, s.amount, s.billingCycle, s.category, s.startDate,
-                    s.active, s.note, s.monthlyCost(), s.yearlyCost());
+                    s.active, s.note, s.monthlyCost(), s.yearlyCost(), s.accountId);
         }
     }
 

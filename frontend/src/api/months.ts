@@ -19,6 +19,8 @@ export interface Reserve {
   paidOn: string | null
   /** nächster Tag, an dem das Geld zum Abbuchen gebraucht wird */
   nextDebit: string | null
+  /** zugeordnetes Konto, null = erstes mit passender Regel */
+  accountId: number | null
 }
 
 export type ReserveInput = Omit<Reserve, 'id' | 'nextDebit'>

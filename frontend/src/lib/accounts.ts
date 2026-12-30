@@ -39,4 +39,7 @@ export function contributionLabel(accounts: Account[]): string {
 }
 
 /** Konto, auf dem das Geld für eine Rückstellung liegt. */
-export const reserveAccount = (accounts: Account[]) => accountsWithRule(accounts, 'RESERVES')[0] as Account | undefined
+export function reserveAccount(accounts: Account[], accountId: number | null): Account | undefined {
+  const all = accountsWithRule(accounts, 'RESERVES')
+  return all.find((a) => a.id === accountId) ?? all[0]
+}

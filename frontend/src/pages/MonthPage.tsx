@@ -22,7 +22,7 @@ import PageHead from '../components/PageHead'
 import ReserveDialog from '../components/ReserveDialog'
 import StatCard from '../components/StatCard'
 import StocktakeDialog from '../components/StocktakeDialog'
-import { contributionLabel, remainderName, shownAccounts, useAccounts } from '../lib/accounts'
+import { accountsWithRule, contributionLabel, remainderName, reserveAccount, shownAccounts, useAccounts } from '../lib/accounts'
 import { formatEuro } from '../lib/format'
 import { addMonths, formatDay, formatMonth, planningMonth, today } from '../lib/month'
 import { useSettings } from '../lib/settings'
@@ -249,6 +249,8 @@ interface ReserveBoxProps {
 }
 
 function ReserveBox({ plan, reserves, onAdd, onEdit, onDelete, onPaid }: ReserveBoxProps) {
+  const { accounts } = useAccounts()
+  const several = accountsWithRule(accounts, 'RESERVES').length > 1
   const needed = new Map(plan.reserveMonths.map((r) => [r.id, r.needed]))
   // Was vor diesem Monat bezahlt oder fällig war und kein Geld mehr braucht, verschwindet.
   const visible = reserves.filter((r) => needed.get(r.id) || (r.paidOn?.slice(0, 7) ?? r.dueMonth ?? plan.month) >= plan.month)
@@ -272,6 +274,7 @@ function ReserveBox({ plan, reserves, onAdd, onEdit, onDelete, onPaid }: Reserve
             {r.name} {isOverdue(r) && <Label variant="danger">überfällig</Label>}
             <div className="muted small">
               {describe(r)}
+              {several && ` · ${reserveAccount(accounts, r.accountId)?.name}`}
             </div>
           </span>
           <span className="num">{formatEuro(needed.get(r.id) ?? 0)}</span>

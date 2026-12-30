@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
+import de.fintrace.account.Account;
+import de.fintrace.account.AccountRule;
 import de.fintrace.month.MonthBalance;
 import de.fintrace.month.Reserve;
 import de.fintrace.settings.Settings;
@@ -89,6 +91,17 @@ class ReminderServiceTest {
 
         reminders.remind(DEBIT.plusMonths(1).minusDays(1).atTime(9, 0));
         assertEquals(2, messages.size());
+    }
+
+    @Test
+    void accountsWithDirectDebitNeedNoTransfer() throws Exception {
+        QuarkusTransaction.requiringNew().run(() -> Account.update("directDebit = true where rule = ?1", AccountRule.RESERVES));
+        try {
+            reminders.remind(DEBIT.minusDays(1).atTime(9, 0));
+            assertEquals(0, messages.size());
+        } finally {
+            QuarkusTransaction.requiringNew().run(() -> Account.update("directDebit = false where rule = ?1", AccountRule.RESERVES));
+        }
     }
 
     @Test

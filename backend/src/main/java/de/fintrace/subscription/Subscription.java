@@ -45,6 +45,10 @@ public class Subscription extends PanacheEntityBase {
     @Column(length = 500)
     public String note;
 
+    /** Zugeordnetes Konto, {@code null} für das erste aktive Konto mit passender Regel. */
+    @Column(name = "account_id")
+    public Long accountId;
+
     public BigDecimal monthlyCost() {
         return billingCycle.monthly(amount);
     }

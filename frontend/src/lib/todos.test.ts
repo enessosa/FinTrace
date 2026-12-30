@@ -15,7 +15,7 @@ const plan: MonthPlan = {
 }
 const reserve: Reserve = {
   id: 1, name: 'Ticket', amount: 50, alreadySaved: 50, startMonth: '2026-12', monthly: false, debited: false, debitDay: null,
-  dueMonth: '2027-01', dueDate: '2027-01-05', paidOn: null, nextDebit: '2027-01-05',
+  dueMonth: '2027-01', dueDate: '2027-01-05', paidOn: null, nextDebit: '2027-01-05', accountId: null,
 }
 const asset: Asset = { id: 1, name: 'Laptop', kind: 'KEEP', purchasePrice: null, marketValue: 900, valuedOn: '2026-12-01', note: null }
 
@@ -56,6 +56,13 @@ describe('buildTodos', () => {
     const kv = { ...reserve, name: 'KV', monthly: true, debited: true, debitDay: 30, dueMonth: null, dueDate: null, nextDebit: '2026-12-30' }
     const todos = buildTodos({ ...plan, start: plan.target }, [kv, { ...kv, name: 'Später', nextDebit: '2026-12-31' }], [])
     expect(todos.map((t) => t.detail)).toEqual(['Von Rückstellungen, KV wird am 30.12.2026 abgebucht.'])
+  })
+
+  it('needs no transfer when the account can be debited directly', () => {
+    const direct = TEST_ACCOUNTS.map((a) => (a.rule === 'RESERVES' ? { ...a, directDebit: true } : a))
+    const kv = { ...reserve, name: 'KV', monthly: true, debited: true, debitDay: 30, dueMonth: null, dueDate: null, nextDebit: '2026-12-30' }
+    const todos = build(direct, { ...plan, start: plan.target }, [kv, reserve], [], DEFAULT_SETTINGS)
+    expect(todos.map((t) => t.detail)).toEqual(['Fällig 05.01.2027.'])
   })
 
   it('collects outdated market prices', () => {

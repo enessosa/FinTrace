@@ -8,6 +8,8 @@ export interface BudgetCategory {
   color: string
   savings: boolean
   sortOrder: number
+  /** zugeordnetes Konto, null = erstes mit passender Regel */
+  accountId: number | null
 }
 
 export type CategoryInput = Omit<BudgetCategory, 'id'>

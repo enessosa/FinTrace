@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { createCategory, updateCategory, type BudgetCategory } from '../api/budget'
 import { describeError } from '../api/client'
 import { CATEGORY_PALETTE, seriesColor } from '../lib/palette'
+import AccountSelect from './AccountSelect'
 import ColorPicker from './ColorPicker'
 
 interface CategoryDialogProps {
@@ -16,14 +17,20 @@ function CategoryDialog({ category, nextSortOrder, onClose, onSaved }: CategoryD
   const [name, setName] = useState(category?.name ?? '')
   const [color, setColor] = useState(category?.color ?? seriesColor((nextSortOrder - 1) % CATEGORY_PALETTE.length))
   const [savings, setSavings] = useState(category?.savings ?? false)
+  const [accountId, setAccountId] = useState(category?.accountId ?? null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
+
+  function changeSavings(next: boolean) {
+    setSavings(next)
+    setAccountId(null) // für Sparen und Ausgaben kommen verschiedene Konten infrage
+  }
 
   async function save() {
     if (name.trim() === '') return
     setSaving(true)
     setError(null)
-    const input = { name: name.trim(), color, savings, sortOrder: category?.sortOrder ?? nextSortOrder }
+    const input = { name: name.trim(), color, savings, sortOrder: category?.sortOrder ?? nextSortOrder, accountId }
     try {
       if (category) await updateCategory(category.id, input)
       else await createCategory(input)
@@ -54,10 +61,11 @@ function CategoryDialog({ category, nextSortOrder, onClose, onSaved }: CategoryD
           <ColorPicker color={color} onChange={setColor} />
         </FormControl>
         <FormControl>
-          <Checkbox checked={savings} onChange={(e) => setSavings(e.target.checked)} />
+          <Checkbox checked={savings} onChange={(e) => changeSavings(e.target.checked)} />
           <FormControl.Label>Zählt zur Sparquote</FormControl.Label>
-          <FormControl.Caption>z. B. für „Sparen & Investieren“</FormControl.Caption>
+          <FormControl.Caption>Der Betrag wird eingezahlt statt ausgegeben, z. B. bei „Sparen & Investieren“.</FormControl.Caption>
         </FormControl>
+        <AccountSelect rule={savings ? 'CONTRIBUTION' : 'SPENDING'} value={accountId} onChange={setAccountId} />
       </Stack>
     </Dialog>
   )

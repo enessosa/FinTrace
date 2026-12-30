@@ -117,12 +117,13 @@ public class MonthService {
         List<BudgetItem> consuming = expenses.stream().filter(i -> !isSaving(i)).toList();
         BigDecimal investment = once != null ? once.investment : sum(saving, i -> i.amount);
         BigDecimal spending = once != null ? once.spending : sum(consuming, i -> i.amount);
-        Map<Long, BigDecimal> contributions = scaled(perAccount(saving, accounts.first(AccountRule.CONTRIBUTION),
-                i -> i.amount), investment, accounts.first(AccountRule.CONTRIBUTION));
-        Map<Long, BigDecimal> needs = scaled(perAccount(consuming, accounts.first(AccountRule.SPENDING), i -> i.amount),
-                spending, accounts.first(AccountRule.SPENDING));
-        List<Charge> charges = in.subscriptions().stream().flatMap(s -> s.chargesIn(month).stream()).toList();
-        needs.merge(accounts.first(AccountRule.SPENDING).id, sum(charges, Charge::amount), BigDecimal::add);
+        Map<Long, BigDecimal> contributions = scaled(perAccount(accounts, AccountRule.CONTRIBUTION, saving,
+                MonthService::accountOf, i -> i.amount), investment, accounts.first(AccountRule.CONTRIBUTION));
+        Map<Long, BigDecimal> needs = scaled(perAccount(accounts, AccountRule.SPENDING, consuming,
+                MonthService::accountOf, i -> i.amount), spending, accounts.first(AccountRule.SPENDING));
+        Map<Long, BigDecimal> charges = perAccount(accounts, AccountRule.SPENDING, in.subscriptions(),
+                s -> s.accountId, s -> sum(s.chargesIn(month), Charge::amount));
+        charges.forEach((id, amount) -> needs.merge(id, amount, BigDecimal::add));
 
         // ---- Ausgangslage
         MonthBalance measured = MonthBalance.find("month", month.atDay(1)).firstResult();
@@ -152,11 +153,10 @@ public class MonthService {
         List<ReserveMonth> reserveMonths = in.reserves().stream()
                 .map(r -> new ReserveMonth(r.id, r.neededIn(month, current, measured != null)))
                 .toList();
-        Account reserveAccount = accounts.first(AccountRule.RESERVES);
-        Map<Long, BigDecimal> reserved = perAccount(in.reserves(), reserveAccount,
+        Map<Long, BigDecimal> reserved = perAccount(accounts, AccountRule.RESERVES, in.reserves(), r -> r.accountId,
                 r -> r.neededIn(month, current, measured != null));
-        Map<Long, BigDecimal> reservedAtEnd = perAccount(in.reserves(), reserveAccount,
-                r -> r.balanceAtEndOf(month, current));
+        Map<Long, BigDecimal> reservedAtEnd = perAccount(accounts, AccountRule.RESERVES, in.reserves(),
+                r -> r.accountId, r -> r.balanceAtEndOf(month, current));
 
         // ---- Verteilen: Jedes Konto bekommt, was seine Regel verlangt, eines den Rest
         // Ist das Gehalt schon verteilt, ist auch schon eingezahlt.
@@ -223,19 +223,27 @@ public class MonthService {
         BigDecimal spentBefore = measured == null || previous == null || !previous.sinceMeasured() ? null
                 : spent(accounts, previous.plan(), start, income, distributed ? toMarket : ZERO);
         MonthPlan plan = new MonthPlan(month, once != null, income, investment, spending,
-                previous == null ? null : previous.planned(), spentBefore, sum(charges, Charge::amount), source, start,
+                previous == null ? null : previous.planned(), spentBefore, total(charges), source, start,
                 target, expected, shortfall, reserveMonths);
         boolean unknown = source == StartSource.UNKNOWN;
         return new Projection(plan, unknown ? null : end, unknown ? null : planned);
     }
 
-    /** Summe je Konto. Ohne passendes Konto ist das Ergebnis leer. */
-    private static <T> Map<Long, BigDecimal> perAccount(List<T> values, Account account, Function<T, BigDecimal> amount) {
+    /** Summe je Konto nach Zuordnung. Gibt es kein Konto mit der Regel, ist das Ergebnis leer. */
+    private static <T> Map<Long, BigDecimal> perAccount(AccountSet accounts, AccountRule rule, List<T> values,
+            Function<T, Long> assigned, Function<T, BigDecimal> amount) {
         Map<Long, BigDecimal> result = new HashMap<>();
-        if (account != null) {
-            values.forEach(v -> result.merge(account.id, amount.apply(v), BigDecimal::add));
+        for (T value : values) {
+            Account account = accounts.resolve(assigned.apply(value), rule);
+            if (account != null) {
+                result.merge(account.id, amount.apply(value), BigDecimal::add);
+            }
         }
         return result;
+    }
+
+    private static Long accountOf(BudgetItem i) {
+        return i.category == null ? null : i.category.accountId;
     }
 
     /**
@@ -375,6 +383,7 @@ public class MonthService {
         if (!monthly && request.alreadySaved().compareTo(request.amount()) > 0) {
             throw ApiException.badRequest("Schon zurückgelegt ist mehr als der Betrag");
         }
+        r.accountId = AccountSet.checkAssignment(request.accountId(), AccountRule.RESERVES);
         r.name = request.name().trim();
         r.amount = Money.of(request.amount());
         r.monthly = monthly;

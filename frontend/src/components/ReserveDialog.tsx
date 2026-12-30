@@ -5,6 +5,7 @@ import { createReserve, updateReserve, type Reserve } from '../api/months'
 import { incomeName, reserveAccount, useAccounts } from '../lib/accounts'
 import { formatEuro } from '../lib/format'
 import { monthsInclusive } from '../lib/month'
+import AccountSelect from './AccountSelect'
 import MoneyInput, { INVALID_AMOUNT } from './MoneyInput'
 import MonthDateFields from './MonthDateFields'
 
@@ -26,6 +27,7 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
   const [amount, setAmount] = useState(reserve?.amount ?? 0)
   const [alreadySaved, setAlreadySaved] = useState(reserve?.alreadySaved ?? 0)
   const [due, setDue] = useState({ month: reserve?.dueMonth ?? start, date: reserve?.dueDate ?? null })
+  const [accountId, setAccountId] = useState(reserve?.accountId ?? null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
@@ -50,6 +52,7 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
       dueMonth: monthly ? null : due.month,
       dueDate: monthly ? null : due.date,
       paidOn: reserve?.paidOn ?? null,
+      accountId,
     }
     try {
       if (reserve) await updateReserve(reserve.id, input)
@@ -89,6 +92,7 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
           <MoneyInput ariaLabel={monthly ? 'Betrag pro Monat' : 'Betrag'} value={amount} onChange={setAmount} step={0.01} />
           {Number.isNaN(amount) && <FormControl.Validation variant="error">{INVALID_AMOUNT}</FormControl.Validation>}
         </FormControl>
+        <AccountSelect rule="RESERVES" value={accountId} onChange={setAccountId} />
         {monthly && (
           <FormControl>
             <Checkbox checked={debited} onChange={(e) => setDebited(e.target.checked)} />
@@ -100,7 +104,7 @@ function ReserveDialog({ reserve, startMonth, onClose, onSaved }: ReserveDialogP
           <FormControl>
             <FormControl.Label>Abbuchungstag (optional)</FormControl.Label>
             <TextInput inputMode="numeric" value={debitDay} placeholder="z. B. 15" onChange={(e) => setDebitDay(e.target.value.trim())} />
-            {reserveAccount(accounts)?.directDebit === false && (
+            {reserveAccount(accounts, accountId)?.directDebit === false && (
               <FormControl.Caption>Vorher erinnert FinTrace daran, das Geld auf {incomeName(accounts)} zu überweisen.</FormControl.Caption>
             )}
             {!dayValid && <FormControl.Validation variant="error">Bitte einen Tag von 1 bis 31 eingeben.</FormControl.Validation>}

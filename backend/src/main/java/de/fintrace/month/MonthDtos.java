@@ -45,17 +45,18 @@ public final class MonthDtos {
             @Min(1) @Max(31) Integer debitDay,
             YearMonth dueMonth,
             LocalDate dueDate,
-            LocalDate paidOn) {
+            LocalDate paidOn,
+            Long accountId) {
     }
 
     /** {@code nextDebit}: nächster Tag, an dem das Geld zum Abbuchen gebraucht wird, {@code null} wenn unbekannt oder bezahlt. */
     public record ReserveResponse(Long id, String name, BigDecimal amount, BigDecimal alreadySaved,
             YearMonth startMonth, boolean monthly, boolean debited, Integer debitDay, YearMonth dueMonth,
-            LocalDate dueDate, LocalDate paidOn, LocalDate nextDebit) {
+            LocalDate dueDate, LocalDate paidOn, LocalDate nextDebit, Long accountId) {
         static ReserveResponse of(Reserve r) {
             return new ReserveResponse(r.id, r.name, r.amount, r.alreadySaved, r.start(), r.monthly, r.debited, r.debitDay,
                     r.monthly ? null : r.due(), r.dueDate,
-                    r.paidOn, r.nextDebit(LocalDate.now(ZoneId.of("Europe/Berlin"))));
+                    r.paidOn, r.nextDebit(LocalDate.now(ZoneId.of("Europe/Berlin"))), r.accountId);
         }
     }
 
