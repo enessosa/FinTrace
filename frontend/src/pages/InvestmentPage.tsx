@@ -273,7 +273,7 @@ function InvestmentPage() {
 
       {etfs.data && (
         <>
-          <div className="stocktake">
+          <div className="stocktake" style={{ marginTop: 'var(--base-size-24)' }}>
             <h2 className="section-title grow">ETF-Katalog</h2>
             <Button leadingVisual={PlusIcon} onClick={() => setEtfDialog({})}>
               Eigener ETF

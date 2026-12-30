@@ -108,7 +108,9 @@ function SettingsPage() {
           </Box>
         </div>
       </div>
-      <AccountsBox />
+      <div style={{ marginTop: 'var(--base-size-16)' }}>
+        <AccountsBox />
+      </div>
     </>
   )
 }

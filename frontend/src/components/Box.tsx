@@ -13,7 +13,7 @@ function Box({ title, actions, children, padded = false }: BoxProps) {
     <section className="box">
       <div className="box__header">
         <h2 className="box__title">{title}</h2>
-        {actions}
+        {actions && <div className="box__actions">{actions}</div>}
       </div>
       {padded ? <div className="box__body">{children}</div> : children}
     </section>

@@ -160,6 +160,12 @@ body {
   border-bottom: var(--borderWidth-thin) solid var(--borderColor-default);
   min-height: 32px;
 }
+.box__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--base-size-8);
+}
 .box__title {
   margin: 0;
   font-size: var(--text-body-size-medium);
@@ -310,6 +316,11 @@ body {
   width: 1%;
   white-space: nowrap;
   text-align: right;
+}
+/* Primer-Buttons sind sonst Blöcke und brechen um */
+.table td.actions > button {
+  display: inline-flex;
+  vertical-align: middle;
 }
 .table-scroll {
   position: relative; /* hält absolut positionierte Kinder (.sr-only) im Scroll-Bereich */

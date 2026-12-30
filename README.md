@@ -18,10 +18,10 @@ ETF-Sparpläne simulieren und Abos im Blick behalten. FinTrace ist ein **Planung
 | 1 | **Übersicht** | Was ansteht (Umbuchungen, fällige Rückstellungen, fehlende Kontostände, alte Marktpreise), Reinvermögen, Soll je Konto, Prognose für 1 Jahr, Monatsbudget |
 | 2 | **Monatsbudget** | Einnahmen und geplante Ausgaben je Kategorie eintragen; Visualisierung als Donut- und Balkendiagramm |
 | 3 | **Sparplan** | ETFs aus einer Liste bekannter ETFs auswählen und gewichten, monatliche Raten in **Phasen** planen (z. B. 10 Jahre 500 €, dann 10 Jahre 1.000 €) und die Entwicklung simulieren |
-| 4 | **Monatsplan** | Soll-Stand je Konto am Monatsanfang, Rückstellungen, Prognose (Main, Rückstellungen, Sparkonto, Depot) |
+| 4 | **Monatsplan** | Soll-Stand je Konto am Monatsanfang, Rückstellungen, Prognose über alle Konten |
 | 5 | **Abos** | Alle Abos mit beliebigem Abrechnungszyklus (wöchentlich … jährlich) erfassen und die Gesamtkosten pro Monat/Jahr sehen |
 | 6 | **Wertaufnahme** | Sachwerte und Schulden erfassen, Bilanz mit Reinvermögen |
-| 7 | **Einstellungen** (Zahnrad) | Benachrichtigungen, Planung, Hell/Dunkel |
+| 7 | **Einstellungen** (Zahnrad) | Konten und ihre Regeln, Benachrichtigungen, Planung, Region, Hell/Dunkel |
 
 **Nicht-Ziele:** Bank-Import, Mehrbenutzer/Login, Steuerberechnung (Abgeltungssteuer, Vorabpauschale), Echtzeit-Kurse.
 
@@ -39,7 +39,7 @@ ETF-Sparpläne simulieren und Abos im Blick behalten. FinTrace ist ein **Planung
 
 ### 1.3 Sicht „Sparplan“ (ETF-Simulation)
 
-**ETF-Katalog** (fest im Backend hinterlegt, `GET /api/etfs`): bekannte, breit gestreute UCITS-ETFs mit
+**ETF-Katalog** (`GET /api/etfs`, eigene ETFs und Annahmen sind möglich), vorbelegt mit bekannten, breit gestreuten UCITS-ETFs mit
 ISIN, TER sowie *angenommener* langfristiger Rendite und Volatilität p. a. Die Werte sind grobe
 historische Richtwerte und **keine Prognose**.
 
@@ -88,26 +88,43 @@ Flächendiagramm mit P10–P90-Band, erwartetem Verlauf und Einzahlungslinie; Ph
 
 ### 1.4a Sicht „Monatsplan“
 
-Leitfrage: **Wie viel soll am Monatsanfang auf welchem Konto sein?** Vier Konten: **Main** (laufende Ausgaben),
-**Rückstellungen** (größere Kosten, die sicher kommen), **Sparkonto** (Urlaub, Handy …) und **Depot** (langfristig).
+Leitfrage: **Wie viel soll am Monatsanfang auf welchem Konto sein?** Der Code kennt nur Regeln. Welche Konten es gibt,
+wie sie heißen und welche Regel gilt, steht in der Datenbank und wird in den Einstellungen gepflegt. Eine neue Installation
+startet mit einer Vorlage aus vier Konten.
+
+| Regel | Soll am Monatsanfang | In der Vorlage |
+|---|---|---|
+| `SPENDING` | Abos und Ausgaben aus dem Monatsbudget (ohne Spar-Kategorien) | Main |
+| `RESERVES` | was alle Rückstellungen brauchen | Rückstellungen |
+| `CONTRIBUTION` | Stand + Spar-Kategorien aus dem Monatsbudget | Depot |
+| `TARGET_AMOUNT` | fester Zielbetrag, z. B. ein Notgroschen | – |
+| `REMAINDER` | alles, was die anderen Konten nicht brauchen | Sparkonto |
+
+Dazu drei Eigenschaften: Hier kommt das **Gehalt** an, von hier kann **abgebucht** werden, der **Wert schwankt** (zählt nicht
+zu „Ausgegeben“ und wächst mit dem Sparplan). Genau ein aktives Konto bekommt das Gehalt, genau eines den Rest, höchstens
+eines schwankt. Abos, Kategorien und Rückstellungen lassen sich einem Konto zuordnen, sonst gilt das erste mit passender
+Regel. Regeln gelten für alle Monate, auch für vergangene. Reicht das Geld nicht, bleiben alle Soll-Stände stehen und der
+Plan nennt den Fehlbetrag. Konten mit Bestandsaufnahmen werden stillgelegt statt gelöscht: Ihr Geld wird neu verteilt,
+Wertpapiere bleiben liegen.
 
 Ablauf: Am Monatsende kommt das Gehalt. Kontostände eintragen, dazu der Haken, ob das Gehalt schon verteilt ist.
 Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit Haken nur nötige Korrekturen.
 
-- **Main** = Abos + Ausgaben aus dem Monatsbudget (ohne Spar-Kategorien)
-- **Rückstellungen** = genau die Summe, die alle Posten am Monatsanfang brauchen. Ein Posten mit Fälligkeit wird
+- **Rückstellungen**: Ein Posten mit Fälligkeit wird
   gleichmäßig bis einschließlich Fälligkeitsmonat angespart. Eine feste Rücklage wird entweder jeden Monat abgebucht
-  oder sammelt sich an. Liegt mehr auf dem Konto, geht der Überschuss aufs Sparkonto.
-- **Erinnerung**: Das Rückstellungskonto ist ein Sparkonto, abgebucht wird von Main. Vor einer Abbuchung
+  oder sammelt sich an. Liegt mehr auf dem Konto, geht der Überschuss an das Konto für den Rest.
+- **Erinnerung**: Kann vom Konto einer Rückstellung nicht direkt abgebucht werden, muss das Geld vorher aufs
+  Gehaltskonto. Vor einer Abbuchung
   (Abbuchungstag einer festen Rücklage oder genaues Fälligkeitsdatum) kommt deshalb eine Nachricht über
-  [ntfy](https://ntfy.sh), den Betrag auf Main zu überweisen, und die Übersicht zeigt es unter „Zu tun“.
+  [ntfy](https://ntfy.sh), den Betrag zu überweisen, und die Übersicht zeigt es unter „Zu tun“.
   Einrichtung von ntfy: `deploy/.env.example`, alles Weitere unter Einstellungen (1.4c).
-- **Depot** = Stand + Spar-Kategorien aus dem Monatsbudget. **Sparkonto** = alles, was die anderen Konten nicht brauchen.
 - **Gehalt, Anlage, Ausgaben** kommen aus dem Monatsbudget und lassen sich für einen einzelnen Monat ändern.
-- **Ausgegeben** wird nicht einzeln erfasst, sondern ergibt sich aus zwei aufeinanderfolgenden Bestandsaufnahmen (ohne Depot).
+  Bei mehreren Konten wird die geänderte Summe im Verhältnis des Monatsbudgets verteilt.
+- **Ausgegeben** wird nicht einzeln erfasst, sondern ergibt sich aus zwei aufeinanderfolgenden Bestandsaufnahmen
+  (ohne schwankende Konten).
 - **Prognose**: erwartete Kontostände für 6 Monate, 1, 3 oder 5 Jahre als Liniendiagramm und Tabelle, mit Gesamtvermögen, ab der letzten Bestandsaufnahme
   (höchstens 60 Monate).
-- **Depotwert**: eingetragener Depotstand plus Einzahlungen aus dem Monatsbudget, verzinst mit der erwarteten Rendite des
+- **Erwarteter Wert** eines schwankenden Kontos: eingetragener Stand plus Einzahlungen aus dem Monatsbudget, verzinst mit der erwarteten Rendite des
   zuletzt angelegten Sparplans. Dessen Raten und Phasen zählen hier nicht. Ohne Sparplan nur die Einzahlungen.
 - Abos zählen in dem Monat, in dem sie laut Startdatum abgebucht werden, ohne Startdatum mit dem Monatsdurchschnitt.
 
@@ -120,6 +137,9 @@ Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit
 
 ### 1.4c Sicht „Einstellungen“
 
+- **Konten** (1.4a): anlegen, umbenennen, sortieren, Farbe, Regel, stilllegen. Gespeichert wird die ganze Liste auf einmal,
+  weil die Regeln nur zusammen gültig sind.
+- **Region**: Währung (ohne Umrechnung), Zahlen- und Datumsformat, Zeitzone.
 - **Benachrichtigungen** über ntfy: vor Abbuchungen (Standard: 1 Tag) und am Monatsende, wenn die Kontostände für den
   nächsten Monat noch fehlen (Standard: letzter Tag), dazu Uhrzeit und Testnachricht. Geprüft wird stündlich von der
   eingestellten Uhrzeit bis 21 Uhr, jede Erinnerung kommt einmal; ein fehlgeschlagener Versand wird wiederholt.
@@ -146,10 +166,12 @@ Ohne Haken zeigt der Plan, was nach dem Verteilen auf jedem Konto sein soll, mit
 | GET | `/api/balance-sheet` | Bilanz mit allen Sachwerten und Schulden |
 | POST | `/api/assets` | Sachwert oder Schuld anlegen |
 | PUT/DELETE | `/api/assets/{id}` | |
+| GET/PUT | `/api/accounts` | Konten; PUT ersetzt die ganze Liste |
 | GET/PUT | `/api/settings` | Einstellungen |
 | GET | `/api/notifications` | Ist ntfy eingerichtet? |
 | POST | `/api/notifications/test` | Testnachricht verschicken |
-| GET | `/api/etfs` | ETF-Katalog |
+| GET/POST | `/api/etfs` | ETF-Katalog |
+| PUT/DELETE | `/api/etfs/{isin}` | ETF ändern/löschen (nur ohne Sparplan) |
 | GET/POST | `/api/investment-plans` | Sparpläne |
 | GET/PUT/DELETE | `/api/investment-plans/{id}` | |
 | POST | `/api/simulations` | Simulation eines (ungespeicherten) Plans |
@@ -160,16 +182,19 @@ Geldbeträge sind im Backend `BigDecimal` (2 Nachkommastellen), Simulationswerte
 ### 1.6 Datenmodell (PostgreSQL, Flyway)
 
 ```
-budget_category (id, name, color, sort_order)
+account         (id, name, color, sort_order, active, rule, target_amount, receives_income, direct_debit, market_valued)
+budget_category (id, name, color, savings, sort_order, account_id → account)
 budget_item     (id, name, amount, type, category_id → budget_category, note)
-subscription    (id, name, amount, billing_cycle, category, start_date, active, note)
+subscription    (id, name, amount, billing_cycle, category, start_date, active, note, account_id → account)
 month_amounts   (id, month, income, investment, spending)
-month_balance   (id, month, main, reserves, savings, depot, distributed)
+month_balance   (id, month, distributed)
+account_balance (month_balance_id → month_balance, account_id → account, amount)
 reserve         (id, name, amount, monthly, debited, debit_day, already_saved, start_month, due_month, due_date, paid_on,
-                 reminded_for)
+                 reminded_for, account_id → account)
 asset           (id, name, kind, purchase_price, market_value, valued_on, note)
 settings        (eine Zeile: debit_reminder, debit_days_before, balance_reminder, balance_days_before, reminder_hour,
-                 planning_day, due_soon_days, stale_months, balance_reminded_for)
+                 planning_day, due_soon_days, stale_months, balance_reminded_for, time_zone, locale, currency)
+etf             (id, isin, name, index_name, asset_class, ter, expected_return, volatility)
 investment_plan (id, name, initial_capital, inflation_rate, allocations JSONB, phases JSONB, created_at, updated_at)
 ```
 
@@ -183,7 +208,7 @@ Browser ──► nginx (Frontend-Container, :80)
 
 ```
 FinTrace/
-├── backend/            Quarkus (budget/, month/, reminder/, settings/, subscription/, investment/ Pakete)
+├── backend/            Quarkus (account/, budget/, month/, reminder/, settings/, subscription/, investment/ Pakete)
 ├── frontend/           React + Vite + Primer
 ├── deploy/             compose.yaml + .env-Vorlage + Runner-Setup für den Heimserver
 ├── docker-compose.yml  Lokaler Start aus den Quellen
@@ -211,7 +236,7 @@ FinTrace/
 ### 1.10 Ideen für später
 
 - Steuern (Sparerpauschbetrag, Teilfreistellung), Entnahmephase mit monatlicher Entnahme
-- Eigene ETFs/Renditeannahmen anlegen, Rebalancing, Korrelationen
+- Mehrere Depots mit eigenem Sparplan, Rebalancing, Korrelationen
 - Mehrere Budget-Szenarien vergleichen, Export als CSV/PDF
 - Dark Mode umschaltbar (Primer-Themes sind bereits eingebunden)
 
